@@ -21,8 +21,8 @@ def ruta_fichero(instancia, nombre):
 
 class SolicitudQuerySet(models.QuerySet):
     def visibles_para(self, usuario):
-        """Punto único de control de acceso; por ahora todo usuario activo ve todo."""
-        if usuario.is_authenticated and usuario.is_active:
+        """Punto único de control de acceso; por ahora todo gestor ve todo."""
+        if usuario.is_authenticated and usuario.es_gestor:
             return self.all()
         return self.none()
 

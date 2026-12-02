@@ -1,0 +1,27 @@
+{% load static %}<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Comprobación de solicitudes{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'estilo.css' %}">
+</head>
+<body>
+{% if user.is_authenticated %}
+<header>
+  <nav>
+    <a href="{% url 'inicio' %}">Solicitudes</a>
+    {% if user.es_admin %}<a href="{% url 'config_ldap' %}">Active Directory</a>{% endif %}
+  </nav>
+  <form method="post" action="{% url 'salir' %}">{% csrf_token %}
+    <span>{{ user.get_full_name|default:user.username }} ({{ user.get_rol_display }})</span>
+    <button>Salir</button>
+  </form>
+</header>
+{% endif %}
+<main>
+  {% for m in messages %}<p class="aviso {{ m.tags }}" role="status">{{ m }}</p>{% endfor %}
+  {% block contenido %}{% endblock %}
+</main>
+</body>
+</html>

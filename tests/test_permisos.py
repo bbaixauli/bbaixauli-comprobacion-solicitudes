@@ -1,0 +1,75 @@
+import pytest
+from django.urls import get_resolver
+
+pytestmark = pytest.mark.django_db
+A_ENTRAR = "/entrar/?next="
+
+# Toda URL debe figurar aquí. Código esperado con GET: anónimo, sin rol, gestor y admin.
+MATRIZ = {
+    "": (302, 403, 200, 200),
+    "entrar/": (200, 302, 302, 302),
+    "salir/": (405, 405, 405, 405),
+    "admin/ldap/": (302, 403, 403, 200),
+    "salud/": (200, 200, 200, 200),
+}
+
+
+def rutas(patrones, prefijo=""):
+    for p in patrones:
+        ruta = prefijo + str(p.pattern)
+        if hasattr(p, "url_patterns"):
+            yield from rutas(p.url_patterns, ruta)
+        else:
+            yield ruta
+
+
+def test_todas_las_urls_estan_en_la_matriz():
+    assert set(rutas(get_resolver().url_patterns)) == set(MATRIZ)
+
+
+@pytest.mark.parametrize("ruta", MATRIZ)
+@pytest.mark.parametrize(("indice", "rol"), enumerate([None, "", "gestor", "admin"]))
+def test_matriz(client, crear_usuario, ruta, indice, rol):
+    if rol is not None:
+        u = crear_usuario("u", rol or "gestor")
+        client.force_login(u, "cuentas.backends.LocalBackend")
+        if rol == "":  # usuario de AD que pierde el rol con la sesión abierta
+            import uuid
+
+            u.rol, u.guid_ad = "", uuid.uuid4()
+            u.save()
+            client.force_login(u, "cuentas.backends.ADBackend")
+    r = client.get(f"/{ruta}")
+    assert r.status_code == MATRIZ[ruta][indice]
+    if rol is None and r.status_code == 302:
+        assert r.url.startswith(A_ENTRAR)
+
+
+@pytest.mark.parametrize("rol", ["gestor", None])
+def test_post_a_configuracion_denegado(client, crear_usuario, rol):
+    if rol:
+        client.force_login(crear_usuario("u", rol), "cuentas.backends.LocalBackend")
+    assert client.post("/admin/ldap/", {"probar": ""}).status_code == (403 if rol else 302)
+
+
+def test_salir_cierra_la_sesion(client, crear_usuario):
+    client.force_login(crear_usuario("u", "gestor"), "cuentas.backends.LocalBackend")
+    client.post("/salir/")
+    assert client.get("/").status_code == 302
+
+
+def test_no_redirige_a_otro_sitio(client, crear_usuario):
+    crear_usuario("u", "gestor")
+    r = client.post(
+        "/entrar/",
+        {"username": "u", "password": "clave-local-larga", "next": "https://malo.test/"},
+    )
+    assert r.url == "/"
+
+
+def test_csrf_obligatorio(crear_usuario):
+    from django.test import Client
+
+    c = Client(enforce_csrf_checks=True)
+    c.force_login(crear_usuario("u", "admin"), "cuentas.backends.LocalBackend")
+    assert c.post("/admin/ldap/", {}).status_code == 403

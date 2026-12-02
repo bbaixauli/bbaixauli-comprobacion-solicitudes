@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Solicitudes</h1>
+<ul>{% for s in solicitudes %}<li>{{ s.numero }} — {{ s.get_estado_display }}</li>{% empty %}<li>No hay solicitudes.</li>{% endfor %}</ul>
+{% endblock %}

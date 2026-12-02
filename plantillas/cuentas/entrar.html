@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Comprobación de solicitudes</h1>
+<form method="post" class="ficha">{% csrf_token %}
+  {{ form.as_p }}
+  <input type="hidden" name="next" value="{{ next }}">
+  <button>Entrar</button>
+</form>
+{% endblock %}
