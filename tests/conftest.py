@@ -2,6 +2,7 @@ import os
 
 import pytest
 
+from configuracion.models import TipoExpediente
 from cuentas.models import ConfigLDAP, Usuario
 
 CLAVE = "Ficticia-2026"
@@ -14,6 +15,17 @@ def crear_usuario(db):
         return Usuario.objects.create_user(nombre, password="clave-local-larga", rol=rol, **otros)
 
     return crear
+
+
+@pytest.fixture
+def tipo(db):
+    return TipoExpediente.objects.create(codigo="001234", nombre="Ayuda", prompt_informe="Hola")
+
+
+@pytest.fixture
+def admin(client, crear_usuario):
+    client.force_login(crear_usuario("emergencia", "admin"), "cuentas.backends.LocalBackend")
+    return client
 
 
 @pytest.fixture
@@ -38,8 +50,8 @@ def config_ldap(db):
 
 
 def pytest_collection_modifyitems(config, items):
-    if os.environ.get("AD_PRUEBAS_CA"):
-        return
+    requisitos = {"ad": "AD_PRUEBAS_CA", "navegador": "NAVEGADOR"}
     for item in items:
-        if "ad" in item.keywords:
-            item.add_marker(pytest.mark.skip(reason="requiere el AD de pruebas (ver README)"))
+        for marca, variable in requisitos.items():
+            if marca in item.keywords and not os.environ.get(variable):
+                item.add_marker(pytest.mark.skip(reason=f"requiere {variable} (ver README)"))

@@ -152,12 +152,6 @@ def formulario(**cambios):
     } | cambios  # fmt: skip
 
 
-@pytest.fixture
-def admin(client, crear_usuario):
-    client.force_login(crear_usuario("emergencia", "admin"), "cuentas.backends.LocalBackend")
-    return client
-
-
 def test_la_clave_no_queda_en_claro(admin, caplog, capfd):
     caplog.set_level(logging.DEBUG)
     r = admin.post("/admin/ldap/", formulario(), follow=True)

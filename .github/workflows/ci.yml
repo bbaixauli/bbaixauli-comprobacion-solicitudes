@@ -23,8 +23,9 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run python manage.py makemigrations --check --dry-run
+      - run: uv run playwright install --with-deps chromium
       - run: bash tests/ad/preparar.sh "$RUNNER_TEMP/ca.pem"
-      - run: AD_PRUEBAS_CA="$RUNNER_TEMP/ca.pem" uv run pytest -q
+      - run: NAVEGADOR=1 AD_PRUEBAS_CA="$RUNNER_TEMP/ca.pem" uv run pytest -q
   compose:
     runs-on: ubuntu-latest
     steps:

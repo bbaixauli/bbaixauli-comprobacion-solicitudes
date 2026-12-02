@@ -1,0 +1,245 @@
+from urllib.parse import urlsplit
+
+from django.core.exceptions import ValidationError
+from django.core.validators import (
+    MaxValueValidator,
+    MinValueValidator,
+    RegexValidator,
+)
+from django.db import models, transaction
+from django.db.models import Q
+from django.db.models.functions import Lower
+
+from cuentas.secretos import ModeloConSecreto
+
+
+class TipoExpediente(models.Model):
+    codigo = models.CharField(
+        "código",
+        max_length=6,
+        unique=True,
+        validators=[RegexValidator(r"\A[0-9]{6}\Z", "Deben ser seis dígitos.")],
+        help_text="Las seis cifras TTTTTT del número de expediente. No se puede cambiar después.",
+    )
+    nombre = models.CharField(max_length=200)
+    descripcion = models.TextField("descripción", blank=True)
+    prompt_informe = models.TextField("prompt del informe", blank=True)
+    activo = models.BooleanField(
+        default=True, help_text="Solo se admiten solicitudes de tipos activos."
+    )
+
+    class Meta:
+        verbose_name = "tipo de expediente"
+        verbose_name_plural = "tipos de expediente"
+        ordering = ["codigo"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(codigo__regex=r"^[0-9]{6}$"), name="tipo_expediente_codigo_valido"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.codigo} — {self.nombre}"
+
+    @transaction.atomic
+    def clonar(self, codigo, nombre):
+        """Copia el tipo y sus documentos esperados. El catálogo de documentos se comparte.
+
+        La copia nace inactiva para poder revisarla antes de usarla.
+        """
+        copia = TipoExpediente.objects.create(
+            codigo=codigo,
+            nombre=nombre,
+            descripcion=self.descripcion,
+            prompt_informe=self.prompt_informe,
+            activo=False,
+        )
+        for esperado in self.esperados.all():
+            esperado.pk = None
+            esperado._state.adding = True
+            esperado.tipo_expediente = copia
+            esperado.save()
+        return copia
+
+
+def no_reservado(valor):
+    # «otro» es la respuesta del LLM cuando no reconoce el documento.
+    if valor.strip().lower() == "otro":
+        raise ValidationError("«Otro» es un nombre reservado.")
+
+
+class TipoDocumento(models.Model):
+    nombre = models.CharField(max_length=200, validators=[no_reservado])
+    descripcion = models.TextField(
+        "descripción", blank=True, help_text="Ayuda al LLM a reconocer el documento."
+    )
+
+    class Meta:
+        verbose_name = "tipo de documento"
+        verbose_name_plural = "tipos de documento"
+        ordering = ["nombre"]
+        constraints = [
+            models.UniqueConstraint(
+                Lower("nombre"),
+                name="tipo_documento_nombre_unico",
+                violation_error_message="Ya existe un tipo de documento con ese nombre.",
+            )
+        ]
+
+    def __str__(self):
+        return self.nombre
+
+
+class CampoDocumento(models.Model):
+    class Tipo(models.TextChoices):
+        TEXTO = "texto", "Texto"
+        FECHA = "fecha", "Fecha"
+        IMPORTE = "importe", "Importe"
+        NUMERO = "numero", "Número"
+        SI_NO = "si_no", "Sí/No"
+        NIF = "nif", "NIF/NIE/CIF"
+        IBAN = "iban", "IBAN"
+
+    tipo_documento = models.ForeignKey(TipoDocumento, models.CASCADE, related_name="campos")
+    clave = models.CharField(
+        max_length=50,
+        validators=[
+            RegexValidator(
+                r"\A[a-z][a-z0-9_]*\Z",
+                "Empieza por letra; solo minúsculas sin acentos, cifras y guion bajo.",
+            )
+        ],
+    )
+    etiqueta = models.CharField(max_length=100)
+    tipo = models.CharField(max_length=10, choices=Tipo, default=Tipo.TEXTO)
+    descripcion = models.CharField("descripción", max_length=500, blank=True)
+    orden = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "campo"
+        ordering = ["orden", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["tipo_documento", "clave"], name="campo_clave_unica")
+        ]
+
+    def __str__(self):
+        return self.etiqueta
+
+
+class DocumentoEsperado(models.Model):
+    tipo_expediente = models.ForeignKey(TipoExpediente, models.CASCADE, related_name="esperados")
+    tipo_documento = models.ForeignKey(
+        TipoDocumento, models.PROTECT, related_name="esperados", verbose_name="documento"
+    )
+    obligatorio = models.BooleanField(default=True)
+    descripcion = models.CharField(
+        "descripción específica",
+        max_length=500,
+        blank=True,
+        help_text="Se añade a la del documento solo en este tipo de expediente.",
+    )
+    orden = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "documento esperado"
+        verbose_name_plural = "documentos esperados"
+        ordering = ["orden", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tipo_expediente", "tipo_documento"], name="documento_esperado_unico"
+            )
+        ]
+
+    def __str__(self):
+        return str(self.tipo_documento)
+
+
+def validar_url(valor):
+    # URLValidator no admite nombres internos sin dominio (http://litellm:4000).
+    try:
+        partes = urlsplit(valor)
+        valida = (
+            partes.scheme in ("http", "https")
+            and partes.hostname
+            and partes.port != 0
+            and not (partes.username or partes.password or partes.query or partes.fragment)
+            and not any(c.isspace() for c in valor)
+        )
+    except ValueError:
+        valida = False
+    if not valida:
+        raise ValidationError("Indica una URL http(s) sin usuario, parámetros ni espacios.")
+
+
+class ConfigLLM(ModeloConSecreto):
+    """Conexión única (pk=1) con el proxy LiteLLM, compatible con la API de OpenAI."""
+
+    url = models.CharField(
+        "URL base",
+        max_length=500,
+        validators=[validar_url],
+        help_text="Por ejemplo, https://servidor/v1. Con http los documentos viajan sin cifrar.",
+    )
+    ca_pem = models.TextField(
+        "certificado de la CA (PEM)", blank=True, help_text="Vacío: se usan las CA del sistema."
+    )
+    modelo = models.CharField(max_length=200)
+    tiempo_maximo = models.PositiveIntegerField(
+        "tiempo máximo (s)",
+        default=120,
+        validators=[MinValueValidator(1), MaxValueValidator(900)],
+    )
+    concurrencia = models.PositiveSmallIntegerField(
+        "llamadas simultáneas",
+        default=2,
+        validators=[MinValueValidator(1), MaxValueValidator(50)],
+    )
+
+    class Meta:
+        verbose_name = "configuración del LLM"
+        constraints = [models.CheckConstraint(condition=Q(pk=1), name="config_llm_unica")]
+
+    def __str__(self):
+        return self.modelo
+
+
+class LimitesSubida(models.Model):
+    """Límites únicos (pk=1). Sin fila guardada se aplican los valores por defecto."""
+
+    max_zip_mb = models.PositiveIntegerField(
+        "tamaño máximo del ZIP (MB)",
+        default=200,
+        validators=[MinValueValidator(1), MaxValueValidator(5000)],
+    )
+    max_descomprimido_mb = models.PositiveIntegerField(
+        "tamaño máximo descomprimido (MB)",
+        default=1000,
+        validators=[MinValueValidator(1), MaxValueValidator(20000)],
+    )
+    max_ficheros = models.PositiveIntegerField(
+        "máximo de ficheros por ZIP",
+        default=200,
+        validators=[MinValueValidator(1), MaxValueValidator(5000)],
+    )
+    max_paginas = models.PositiveIntegerField(
+        "máximo de páginas por PDF",
+        default=500,
+        validators=[MinValueValidator(1), MaxValueValidator(10000)],
+    )
+
+    class Meta:
+        verbose_name = "límites de subida"
+        constraints = [models.CheckConstraint(condition=Q(pk=1), name="limites_unicos")]
+
+    def __str__(self):
+        return "Límites de subida"
+
+    def clean(self):
+        if (self.max_descomprimido_mb or 0) < (self.max_zip_mb or 0):
+            raise ValidationError(
+                {"max_descomprimido_mb": "No puede ser menor que el tamaño máximo del ZIP."}
+            )
+
+    @classmethod
+    def actual(cls):
+        return cls.objects.filter(pk=1).first() or cls(pk=1)

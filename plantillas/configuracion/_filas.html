@@ -1,0 +1,14 @@
+{% load static %}
+{{ filas.management_form }}
+{{ filas.non_form_errors }}
+<div class="tabla"><table data-filas="{{ filas.prefix }}">
+  <thead><tr>
+    {% for c in filas.empty_form.visible_fields %}<th>{% if c.name == "DELETE" %}Quitar{% else %}{{ c.label }}{% endif %}</th>{% endfor %}
+  </tr></thead>
+  <tbody>
+    {% for f in filas %}{% include "configuracion/_fila.html" %}{% endfor %}
+  </tbody>
+</table></div>
+<template id="fila-{{ filas.prefix }}">{% include "configuracion/_fila.html" with f=filas.empty_form %}</template>
+<p><button type="button" data-anadir="{{ filas.prefix }}">Añadir fila</button></p>
+<script src="{% static 'filas.js' %}" defer></script>

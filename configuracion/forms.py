@@ -1,0 +1,72 @@
+from django import forms
+
+from cuentas.secretos import FormularioConSecreto
+
+from .models import (
+    CampoDocumento,
+    ConfigLLM,
+    DocumentoEsperado,
+    LimitesSubida,
+    TipoDocumento,
+    TipoExpediente,
+)
+
+
+class TipoExpedienteForm(forms.ModelForm):
+    class Meta:
+        model = TipoExpediente
+        fields = ["codigo", "nombre", "descripcion", "prompt_informe", "activo"]
+        widgets = {
+            "descripcion": forms.Textarea(attrs={"rows": 3}),
+            "prompt_informe": forms.Textarea(attrs={"rows": 14}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # El código enlaza con los números de expediente. Deshabilitado, se ignora lo enviado.
+        self.fields["codigo"].disabled = self.instance.pk is not None
+
+
+class ClonarForm(forms.ModelForm):
+    class Meta:
+        model = TipoExpediente
+        fields = ["codigo", "nombre"]
+
+
+class TipoDocumentoForm(forms.ModelForm):
+    class Meta:
+        model = TipoDocumento
+        fields = ["nombre", "descripcion"]
+        widgets = {"descripcion": forms.Textarea(attrs={"rows": 3})}
+
+
+class ConfigLLMForm(FormularioConSecreto):
+    DESTINO = {"url", "ca_pem"}
+
+    class Meta:
+        model = ConfigLLM
+        fields = ["url", "clave", "ca_pem", "modelo", "tiempo_maximo", "concurrencia"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["clave"].label = "Clave de API"
+
+
+class LimitesForm(forms.ModelForm):
+    class Meta:
+        model = LimitesSubida
+        fields = ["max_zip_mb", "max_descomprimido_mb", "max_ficheros", "max_paginas"]
+
+
+EsperadosFormSet = forms.inlineformset_factory(
+    TipoExpediente,
+    DocumentoEsperado,
+    fields=["tipo_documento", "obligatorio", "descripcion", "orden"],
+    extra=0,
+)
+CamposFormSet = forms.inlineformset_factory(
+    TipoDocumento,
+    CampoDocumento,
+    fields=["clave", "etiqueta", "tipo", "descripcion", "orden"],
+    extra=0,
+)

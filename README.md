@@ -25,6 +25,8 @@ uv run python manage.py migrate
 uv run pytest
 # Pruebas contra un Active Directory (Samba) en contenedor; sin esto se omiten:
 bash tests/ad/preparar.sh /tmp/ca.pem && AD_PRUEBAS_CA=/tmp/ca.pem uv run pytest
+# Pruebas en navegador; sin esto se omiten (NAVEGADOR=ruta usa un Chromium ya instalado):
+uv run playwright install chromium && NAVEGADOR=1 uv run pytest -m navegador
 uv run ruff check . && uv run ruff format --check .
 ```
 

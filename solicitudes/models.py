@@ -45,10 +45,13 @@ class Solicitud(models.Model):
         output_field=models.CharField(max_length=4),
         db_persist=True,
     )
-    codigo_tipo = models.GeneratedField(
-        expression=Substr("numero", 6, 6),
-        output_field=models.CharField(max_length=6),
-        db_persist=True,
+    # Guarda el propio código, de modo que la base de datos puede comprobar que coincide
+    # con el del número de expediente.
+    tipo = models.ForeignKey(
+        "configuracion.TipoExpediente",
+        models.PROTECT,
+        to_field="codigo",
+        related_name="solicitudes",
     )
     secuencial = models.GeneratedField(
         expression=Substr("numero", 13, 6),
@@ -63,15 +66,23 @@ class Solicitud(models.Model):
     class Meta:
         verbose_name_plural = "solicitudes"
         ordering = ["-creada", "-pk"]
-        indexes = [models.Index(fields=["codigo_tipo", "anyo"])]
+        indexes = [models.Index(fields=["tipo", "anyo"])]
         constraints = [
             models.CheckConstraint(
                 condition=Q(numero__regex=PATRON_NUMERO), name="solicitud_numero_valido"
-            )
+            ),
+            models.CheckConstraint(
+                condition=Q(tipo=Substr("numero", 6, 6)), name="solicitud_tipo_coincide"
+            ),
         ]
 
     def __str__(self):
         return self.numero
+
+    def save(self, *args, **kwargs):
+        if not self.tipo_id:
+            self.tipo_id = self.numero[5:11]
+        super().save(*args, **kwargs)
 
 
 class Envio(models.Model):

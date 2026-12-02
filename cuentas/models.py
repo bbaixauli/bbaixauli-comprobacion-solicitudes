@@ -3,7 +3,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator, RegexVa
 from django.db import models
 from django.db.models import Q
 
-from .cifrado import cifrar, descifrar
+from .secretos import ModeloConSecreto
 
 
 class Usuario(AbstractUser):
@@ -30,7 +30,7 @@ class Usuario(AbstractUser):
         return self.is_active and self.rol == self.Rol.ADMIN
 
 
-class ConfigLDAP(models.Model):
+class ConfigLDAP(ModeloConSecreto):
     """Configuración única (pk=1) de Active Directory."""
 
     class Cifrado(models.TextChoices):
@@ -55,7 +55,6 @@ class ConfigLDAP(models.Model):
     usuario_enlace = models.CharField(
         "usuario de enlace", max_length=500, help_text="DN o usuario@dominio, de solo lectura."
     )
-    clave_cifrada = models.TextField(editable=False)
     grupo_gestores = models.CharField("DN del grupo de gestores", max_length=500)
     grupo_admins = models.CharField("DN del grupo de administradores", max_length=500)
     tiempo_maximo = models.PositiveIntegerField(
@@ -70,15 +69,3 @@ class ConfigLDAP(models.Model):
 
     def __str__(self):
         return self.servidor
-
-    @classmethod
-    def actual(cls):
-        return cls.objects.filter(pk=1).first()
-
-    @property
-    def clave(self):
-        return descifrar(self.clave_cifrada)
-
-    @clave.setter
-    def clave(self, valor):
-        self.clave_cifrada = cifrar(valor)
