@@ -103,6 +103,11 @@ class Solicitud(models.Model):
                 or envio.ficheros.filter(estado__in=en_curso).exists()
             ):
                 solicitud.estado = self.Estado.PROCESANDO
+            elif Documento.objects.filter(
+                fichero__envio=envio,
+                estado__in=[Documento.Estado.PENDIENTE, Documento.Estado.ANALIZANDO],
+            ).exists():
+                solicitud.estado = self.Estado.PROCESANDO
             else:
                 # Los ficheros con error se muestran, pero no impiden revisar el resto.
                 solicitud.estado = self.Estado.REVISABLE
@@ -209,9 +214,39 @@ class Pagina(models.Model):
 class Documento(models.Model):
     """Documento lógico: un rango de páginas, o el fichero entero si no hay rango."""
 
+    class Estado(models.TextChoices):
+        PENDIENTE = "pendiente", "Pendiente de analizar"
+        ANALIZANDO = "analizando", "Analizando"
+        ANALIZADO = "analizado", "Analizado"
+        ERROR = "error", "Error"
+
+    class Confianza(models.TextChoices):
+        ALTA = "alta", "Alta"
+        MEDIA = "media", "Media"
+        BAJA = "baja", "Baja"
+
     fichero = models.ForeignKey(Fichero, models.CASCADE, related_name="documentos")
     pagina_inicio = models.PositiveIntegerField("página inicial", null=True, blank=True)
     pagina_fin = models.PositiveIntegerField("página final", null=True, blank=True)
+
+    estado = models.CharField(max_length=12, choices=Estado, default=Estado.PENDIENTE)
+    error = models.TextField(blank=True)
+    # Identifica el análisis en curso: uno anterior no puede pisar su resultado.
+    analisis = models.UUIDField(null=True, editable=False)
+    analizado = models.DateTimeField(null=True, blank=True)
+    modelo = models.CharField(max_length=200, blank=True)
+    # Nulo si es «otro». El nombre se copia para conservar el resultado si cambia el catálogo.
+    tipo = models.ForeignKey(
+        "configuracion.TipoDocumento",
+        models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="documentos",
+    )
+    tipo_nombre = models.CharField(max_length=200, blank=True)
+    confianza = models.CharField(max_length=5, choices=Confianza, blank=True)
+    motivo = models.TextField(blank=True)
+    varios_documentos = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["fichero", "pagina_inicio"]
@@ -232,3 +267,65 @@ class Documento(models.Model):
         if self.pagina_inicio is None:
             return str(self.fichero)
         return f"{self.fichero} ({self.pagina_inicio}-{self.pagina_fin})"
+
+    def paginas(self):
+        paginas = self.fichero.paginas.all()
+        if self.pagina_inicio is not None:
+            paginas = paginas.filter(numero__range=(self.pagina_inicio, self.pagina_fin))
+        return paginas
+
+    @property
+    def en_curso(self):
+        return self.estado in (self.Estado.PENDIENTE, self.Estado.ANALIZANDO)
+
+
+class ValorExtraido(models.Model):
+    """Campo de un documento. Etiqueta y tipo se copian de la configuración del momento."""
+
+    documento = models.ForeignKey(Documento, models.CASCADE, related_name="valores")
+    clave = models.CharField(max_length=50)
+    etiqueta = models.CharField(max_length=100)
+    tipo = models.CharField(max_length=10)
+    orden = models.PositiveSmallIntegerField(default=0)
+    literal = models.TextField("texto en el documento", blank=True)
+    valor = models.TextField("valor normalizado", blank=True)
+    pagina = models.PositiveIntegerField("página", null=True, blank=True)
+    cita = models.TextField(blank=True)
+    cita_verificada = models.BooleanField(default=False)
+    valido = models.BooleanField(default=False)
+    problema = models.TextField(blank=True)
+
+    class Meta:
+        verbose_name = "valor extraído"
+        verbose_name_plural = "valores extraídos"
+        ordering = ["orden", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["documento", "clave"], name="valor_clave_unica")
+        ]
+
+    def __str__(self):
+        return f"{self.etiqueta}: {self.valor}"
+
+
+class LlamadaLLM(models.Model):
+    """Traza de uso. No contiene textos de documentos ni respuestas."""
+
+    documento = models.ForeignKey(
+        Documento, models.SET_NULL, null=True, blank=True, related_name="llamadas"
+    )
+    operacion = models.CharField("operación", max_length=20)
+    modelo = models.CharField(max_length=200)
+    intento = models.PositiveSmallIntegerField(default=1)
+    tokens_entrada = models.PositiveIntegerField(null=True, blank=True)
+    tokens_salida = models.PositiveIntegerField(null=True, blank=True)
+    duracion_ms = models.PositiveIntegerField("duración (ms)", default=0)
+    error = models.TextField(blank=True)
+    creada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "llamada al LLM"
+        verbose_name_plural = "llamadas al LLM"
+        ordering = ["-creada", "-pk"]
+
+    def __str__(self):
+        return f"{self.operacion} ({self.modelo})"

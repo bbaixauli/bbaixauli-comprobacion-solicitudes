@@ -45,7 +45,10 @@ class ConfigLLMForm(FormularioConSecreto):
 
     class Meta:
         model = ConfigLLM
-        fields = ["url", "clave", "ca_pem", "modelo", "tiempo_maximo", "concurrencia"]
+        fields = [
+            "url", "clave", "ca_pem", "modelo", "formato", "max_caracteres", "max_salida",
+            "tiempo_maximo", "concurrencia",
+        ]  # fmt: skip
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

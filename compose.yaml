@@ -50,7 +50,15 @@ services:
 
   worker:
     <<: *app
-    command: python manage.py procrastinate worker --concurrency ${WORKER_CONCURRENCIA:-2}
+    command: python manage.py procrastinate worker --queues ingesta,diagnostico --concurrency ${WORKER_CONCURRENCIA:-2}
+    depends_on:
+      migrar: {condition: service_completed_successfully}
+
+  # Aparte, para que la espera del LLM no frene el OCR. El límite real de llamadas
+  # simultáneas es el configurado en la aplicación.
+  worker-llm:
+    <<: *app
+    command: python manage.py procrastinate worker --queues llm --concurrency ${WORKER_LLM_CONCURRENCIA:-10}
     depends_on:
       migrar: {condition: service_completed_successfully}
 

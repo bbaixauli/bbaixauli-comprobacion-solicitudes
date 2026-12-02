@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: docker compose up --build --detach --wait --wait-timeout 300 web worker
+      - run: docker compose up --build --detach --wait --wait-timeout 300 web worker worker-llm
       - run: curl --fail --silent http://localhost:8000/salud/
       - name: El worker ejecuta una tarea
         run: |

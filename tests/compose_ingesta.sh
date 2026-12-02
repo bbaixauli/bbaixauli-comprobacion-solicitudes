@@ -1,13 +1,16 @@
 #!/bin/bash
 # Ingesta real con el worker de Compose: todos los ficheros deben acabar procesados.
 set -euo pipefail
+docker compose exec -T -d web python -m tests.llm_simulado
 docker compose exec -T web python - <<'PY'
 import io, zipfile, django
 from PIL import Image, ImageDraw, ImageFont
 import os
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 django.setup()
-from configuracion.models import TipoExpediente
+from configuracion.models import (
+    CampoDocumento, ConfigLLM, DocumentoEsperado, TipoDocumento, TipoExpediente,
+)
 from cuentas.models import Usuario
 from solicitudes.ingesta import ingestar_zip
 
@@ -15,7 +18,13 @@ im = Image.new("L", (1654, 2339), 255)
 ImageDraw.Draw(im).text((150, 200), "SOLICITUD DE AYUDA", fill=0, font=ImageFont.load_default(70))
 pdf = io.BytesIO()
 im.save(pdf, "PDF", resolution=200)
-TipoExpediente.objects.get_or_create(codigo="001234", defaults={"nombre": "Prueba"})
+tipo = TipoExpediente.objects.create(codigo="001234", nombre="Prueba")
+doc = TipoDocumento.objects.create(nombre="Solicitud")
+CampoDocumento.objects.create(tipo_documento=doc, clave="titulo", etiqueta="Título")
+DocumentoEsperado.objects.create(tipo_expediente=tipo, tipo_documento=doc)
+llm = ConfigLLM(pk=1, url="http://web:9000/v1", modelo="m", tiempo_maximo=20)
+llm.clave = "x"
+llm.save()
 usuario, _ = Usuario.objects.get_or_create(username="prueba", rol="gestor")
 for i in range(3):
     b = io.BytesIO()
@@ -32,3 +41,7 @@ done
 consulta "select estado, count(*) from solicitudes_fichero group by 1"
 [ "$(consulta "select count(*) from solicitudes_fichero where estado='procesado'")" = 12 ]
 [ "$(consulta "select count(*) from solicitudes_pagina where texto_ocr like '%SOLICITUD DE AYUDA%'")" = 12 ]
+consulta "select estado, error, count(*) from solicitudes_documento group by 1, 2"
+[ "$(consulta "select count(*) from solicitudes_documento where tipo_nombre='Solicitud'")" = 12 ]
+[ "$(consulta "select count(*) from solicitudes_valorextraido where cita_verificada and valido")" = 12 ]
+[ "$(consulta "select count(*) from solicitudes_llamadallm where error=''")" = 24 ]

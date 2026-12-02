@@ -1,12 +1,16 @@
 import logging
 import tempfile
+import uuid
 
+from django.db import transaction
+from django.utils import timezone
 from procrastinate.contrib.django import app
 
-from configuracion.models import LimitesSubida
+from configuracion import llm
+from configuracion.models import ConfigLLM, LimitesSubida
 
-from . import ingesta, ocr
-from .models import Documento, Envio, Fichero, Pagina
+from . import analisis, ingesta, ocr
+from .models import Documento, Envio, Fichero, LlamadaLLM, Pagina, ValorExtraido
 
 log = logging.getLogger(__name__)
 
@@ -55,6 +59,9 @@ def procesar_fichero(fichero_id):
         log.exception("Error al procesar el fichero %s", fichero_id)
         fichero.estado, fichero.error = E.ERROR, "Error interno al procesar el fichero"
     fichero.save(update_fields=["estado", "error", "num_paginas"])
+    # También si ha fallado alguna página: se analiza lo que se ha podido leer.
+    for documento in fichero.documentos.filter(estado=Documento.Estado.PENDIENTE):
+        analizar_documento.defer(documento_id=documento.pk)
     fichero.envio.solicitud.recalcular_estado()
 
 
@@ -84,9 +91,86 @@ def _leer(fichero):
                 else:
                     pagina.origen = Pagina.Origen.MIXTO if nativo else Pagina.Origen.OCR
             pagina.save()
-    Documento.objects.get_or_create(fichero=fichero, pagina_inicio=None, pagina_fin=None)
+    documento, _ = Documento.objects.get_or_create(
+        fichero=fichero, pagina_inicio=None, pagina_fin=None
+    )
+    preparar_analisis(documento)
     if fallidas:
         raise ocr.ErrorLectura(f"No se han podido leer las páginas: {', '.join(fallidas)}")
+
+
+def preparar_analisis(documento):
+    """Descarta el análisis anterior, incluso si está en curso."""
+    with transaction.atomic():
+        Documento.objects.filter(pk=documento.pk).update(
+            estado=Documento.Estado.PENDIENTE,
+            analisis=None,
+            error="",
+            tipo=None,
+            tipo_nombre="",
+            confianza="",
+            motivo="",
+            varios_documentos=False,
+        )
+        documento.valores.all().delete()
+
+
+@app.task(queue="llm")
+def analizar_documento(documento_id):
+    E = Documento.Estado
+    token = uuid.uuid4()
+    if not Documento.objects.filter(pk=documento_id, estado=E.PENDIENTE).update(
+        estado=E.ANALIZANDO, analisis=token
+    ):
+        return
+    documento = Documento.objects.select_related("fichero__envio__solicitud__tipo").get(
+        pk=documento_id
+    )
+    solicitud = documento.fichero.envio.solicitud
+    cambios, valores = {}, []
+    try:
+        config = ConfigLLM.actual()
+        if config is None:
+            raise llm.LLMNoDisponible("El LLM no está configurado")
+        esperados = solicitud.tipo.esperados.select_related("tipo_documento")
+        r = analisis.analizar(
+            [(p.numero, p.texto) for p in documento.paginas()],
+            esperados,
+            config,
+            lambda llamada: LlamadaLLM.objects.create(documento_id=documento_id, **vars(llamada)),
+        )
+        valores = [ValorExtraido(documento=documento, **vars(v)) for v in r.valores]
+        cambios = {
+            "estado": E.ANALIZADO,
+            "modelo": config.modelo,
+            "tipo": r.tipo,
+            "tipo_nombre": r.tipo.nombre if r.tipo else "",
+            "confianza": r.confianza,
+            "motivo": r.motivo,
+            "varios_documentos": r.varios_documentos,
+            "analizado": timezone.now(),
+        }
+    except llm.LLMNoDisponible as e:
+        cambios = {"estado": E.ERROR, "error": str(e)}
+    except Exception:
+        log.exception("Error al analizar el documento %s", documento_id)
+        cambios = {"estado": E.ERROR, "error": "Error interno al analizar el documento"}
+    try:
+        _guardar(documento_id, token, cambios, valores)
+    except Exception:
+        # Por ejemplo, si se ha borrado el tipo de documento entretanto.
+        log.exception("Error al guardar el análisis del documento %s", documento_id)
+        cambios = {"estado": E.ERROR, "error": "Error interno al guardar el análisis"}
+        _guardar(documento_id, token, cambios, [])
+    solicitud.recalcular_estado()
+
+
+def _guardar(documento_id, token, cambios, valores):
+    with transaction.atomic():
+        # Si entretanto se ha pedido otro análisis, este resultado se descarta.
+        if Documento.objects.filter(pk=documento_id, analisis=token).update(**cambios):
+            ValorExtraido.objects.filter(documento_id=documento_id).delete()
+            ValorExtraido.objects.bulk_create(valores)
 
 
 def _error(envio, mensaje):

@@ -31,3 +31,10 @@ uv run ruff check . && uv run ruff format --check .
 ```
 
 **No subas expedientes ni datos personales al repositorio.**
+
+## Evaluar el análisis
+Mide el acierto con expedientes reales etiquetados, **fuera del repositorio**. Requiere el LLM y los tipos configurados; no guarda documentos ni resultados, pero los envía al LLM configurado.
+```sh
+uv run python manage.py evaluar /ruta/carpeta --minimo-tipos 90 --minimo-campos 85
+```
+`/ruta/carpeta` contiene los ZIP y `etiquetas.json`; el formato se explica en `manage.py evaluar --help`.

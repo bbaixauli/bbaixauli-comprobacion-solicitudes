@@ -22,5 +22,25 @@
   </tr>{% empty %}<tr><td colspan="4">Sin ficheros todavía.</td></tr>{% endfor %}
   </tbody>
 </table></div>
+<h2>Documentos</h2>
+{% for d in documentos %}
+<section class="documento">
+  <h3>{{ d }}</h3>
+  {% if d.estado == "analizado" %}
+  <p><strong>{{ d.tipo_nombre|default:"No reconocido" }}</strong>{% if d.confianza %} · confianza {{ d.get_confianza_display|lower }}{% endif %}{% if d.motivo %} · {{ d.motivo }}{% endif %}</p>
+  {% if d.varios_documentos %}<p class="aviso">Puede contener varios documentos. Revísalo: solo se ha analizado como uno.</p>{% endif %}
+  {% with valores=d.valores.all %}{% if valores %}
+  <div class="tabla"><table>
+    <thead><tr><th>Campo</th><th>Valor</th><th>Página</th><th>Cita</th><th>Comprobación</th></tr></thead>
+    <tbody>{% for v in valores %}<tr>
+      <td>{{ v.etiqueta }}</td><td>{{ v.valor|default:"No encontrado" }}</td><td>{{ v.pagina|default_if_none:"" }}</td><td>{{ v.cita }}</td>
+      <td>{% if v.literal %}{% if v.problema %}<span class="errorlist">{{ v.problema }}</span>{% else %}Correcta{% endif %}{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}{% endwith %}
+  {% else %}<p>{{ d.get_estado_display }}{% if d.error %}: <span class="errorlist">{{ d.error }}</span>{% endif %}</p>{% endif %}
+  {% if not d.en_curso %}<form method="post" action="{% url 'analizar' d.pk %}">{% csrf_token %}<button>Analizar de nuevo</button></form>{% endif %}
+</section>
+{% empty %}<p>Sin documentos todavía.</p>{% endfor %}
 {% endif %}
 {% endblock %}
