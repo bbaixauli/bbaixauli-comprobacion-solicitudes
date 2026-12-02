@@ -7,13 +7,24 @@ docker compose up --build
 ```
 Estado: http://localhost:8000/salud/. Los valores por defecto son de desarrollo; para otros entornos, copia `.env.example` a `.env`.
 
+## Primer acceso
+Crea la cuenta local de emergencia y configura Active Directory desde la aplicación:
+```sh
+docker compose exec web python manage.py crear_cuenta_emergencia NOMBRE
+```
+- El rol se obtiene de los grupos de AD (también anidados) **al entrar**; un cambio de grupo se aplica en el siguiente acceso, como máximo a las 8 horas. El grupo principal de una cuenta no cuenta como pertenencia.
+- Guarda `CLAVE_MAESTRA` fuera de la base de datos: sin ella no se recuperan los secretos cifrados.
+- Fuera de desarrollo (`DEBUG=0`) las cookies exigen HTTPS.
+
 ## Desarrollo
-Requiere [uv](https://docs.astral.sh/uv/) y un PostgreSQL accesible con un usuario que pueda crear bases de datos (variables `POSTGRES_*`).
+Requiere [uv](https://docs.astral.sh/uv/), las cabeceras de libldap y libsasl (`libldap2-dev libsasl2-dev` en Debian) y un PostgreSQL accesible con un usuario que pueda crear bases de datos (variables `POSTGRES_*`).
 ```sh
 export DEBUG=1 POSTGRES_PASSWORD=...
 uv sync
 uv run python manage.py migrate
 uv run pytest
+# Pruebas contra un Active Directory (Samba) en contenedor; sin esto se omiten:
+bash tests/ad/preparar.sh /tmp/ca.pem && AD_PRUEBAS_CA=/tmp/ca.pem uv run pytest
 uv run ruff check . && uv run ruff format --check .
 ```
 

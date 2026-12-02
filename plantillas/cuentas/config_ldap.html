@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Active Directory</h1>
+<form method="post" class="ficha" autocomplete="off">{% csrf_token %}
+  {{ form.as_p }}
+  <button name="guardar">Guardar</button>
+  <button name="probar">Probar conexión</button>
+</form>
+{% endblock %}

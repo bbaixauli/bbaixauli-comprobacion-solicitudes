@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 
+from cryptography.fernet import Fernet
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -16,6 +17,16 @@ if not SECRET_KEY:
     if not DEBUG:
         raise ImproperlyConfigured("SECRET_KEY es obligatoria cuando DEBUG no está activo")
     SECRET_KEY = "solo-desarrollo"  # noqa: S105
+
+# Cifra los secretos guardados en base de datos. Si se pierde, hay que volver a introducirlos.
+CLAVE_MAESTRA = os.environ.get("CLAVE_MAESTRA", "")
+if not CLAVE_MAESTRA and DEBUG:
+    CLAVE_MAESTRA = "c29sby1kZXNhcnJvbGxvLXNvbG8tZGVzYXJyb2xsby4="
+try:
+    Fernet(CLAVE_MAESTRA)
+except ValueError:
+    raise ImproperlyConfigured("CLAVE_MAESTRA ausente o no válida (clave Fernet)") from None
+
 ALLOWED_HOSTS = lista("ALLOWED_HOSTS", "localhost,127.0.0.1")
 CSRF_TRUSTED_ORIGINS = lista("CSRF_TRUSTED_ORIGINS")
 
@@ -36,6 +47,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.auth.middleware.LoginRequiredMiddleware",
+    "cuentas.permisos.RolMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -68,12 +81,28 @@ DATABASES = {
 }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "cuentas.Usuario"
+AUTHENTICATION_BACKENDS = ["cuentas.backends.LocalBackend", "cuentas.backends.ADBackend"]
+AUTH_PASSWORD_VALIDATORS = [
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 14},
+    },
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+]
+LOGIN_URL = "entrar"
+LOGIN_REDIRECT_URL = "inicio"
+LOGOUT_REDIRECT_URL = "entrar"
+# El rol se lee de AD al entrar: limita cuánto tarda en aplicarse un cambio de grupo.
+SESSION_COOKIE_AGE = 8 * 3600
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG
 
 LANGUAGE_CODE = "es"
 TIME_ZONE = "Europe/Madrid"
 USE_TZ = True
 
 STATIC_URL = "static/"
+STATICFILES_DIRS = [BASE_DIR / "estaticos"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 # Fuera de cualquier URL pública: los ficheros se sirven solo desde vistas con permisos.
 MEDIA_ROOT = os.environ.get("DATOS_DIR", BASE_DIR / "datos")

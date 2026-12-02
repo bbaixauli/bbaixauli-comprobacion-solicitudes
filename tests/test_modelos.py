@@ -12,7 +12,7 @@ SHA = "a" * 64
 
 @pytest.fixture
 def usuario():
-    return get_user_model().objects.create_user("gestor")
+    return get_user_model().objects.create_user("gestor", rol="gestor")
 
 
 @pytest.fixture
@@ -75,7 +75,9 @@ def test_numero_invalido_rechazado_en_validacion(numero):
 def test_visibles_para(solicitud, usuario):
     assert list(Solicitud.objects.visibles_para(usuario)) == [solicitud]
     assert not Solicitud.objects.visibles_para(AnonymousUser()).exists()
-    usuario.is_active = False
+    usuario.rol = ""
+    assert not Solicitud.objects.visibles_para(usuario).exists()
+    usuario.rol, usuario.is_active = "admin", False
     assert not Solicitud.objects.visibles_para(usuario).exists()
 
 

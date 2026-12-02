@@ -1,0 +1,12 @@
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1d2733; background: #f6f7f9; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1rem; padding: .75rem 1rem; background: #1f3a5f; color: #fff; }
+header a { color: #fff; margin-right: 1rem; }
+main { max-width: 60rem; margin: 0 auto; padding: 1rem; }
+.ficha { max-width: 36rem; padding: 1rem; background: #fff; border: 1px solid #d5dae1; border-radius: 6px; }
+.ficha label { display: block; font-weight: 600; }
+.ficha input:not([type=checkbox]), .ficha select, .ficha textarea { box-sizing: border-box; width: 100%; padding: .4rem; font: inherit; }
+.helptext { display: block; font-size: .85rem; color: #56616f; }
+.errorlist, .aviso.error { color: #a11; }
+.aviso { padding: .5rem 1rem; background: #fff; border: 1px solid currentColor; border-radius: 6px; }
+.aviso.success { color: #17632f; }
+button { padding: .35rem .9rem; font: inherit; cursor: pointer; }
