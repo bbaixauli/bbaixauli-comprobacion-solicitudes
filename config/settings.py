@@ -107,6 +107,11 @@ STATICFILES_DIRS = [BASE_DIR / "estaticos"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 # Fuera de cualquier URL pública: los ficheros se sirven solo desde vistas con permisos.
 MEDIA_ROOT = os.environ.get("DATOS_DIR", BASE_DIR / "datos")
+OCR_IDIOMAS = "spa+cat"
+FILE_UPLOAD_HANDLERS = [
+    "solicitudes.subida.LimiteUploadHandler",
+    "django.core.files.uploadhandler.TemporaryFileUploadHandler",
+]
 
 LOGGING = {
     "version": 1,

@@ -50,7 +50,7 @@ services:
 
   worker:
     <<: *app
-    command: python manage.py procrastinate worker
+    command: python manage.py procrastinate worker --concurrency ${WORKER_CONCURRENCIA:-2}
     depends_on:
       migrar: {condition: service_completed_successfully}
 

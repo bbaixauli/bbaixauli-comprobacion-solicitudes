@@ -1,5 +1,19 @@
 {% extends "base.html" %}
 {% block contenido %}
 <h1>Solicitudes</h1>
-<ul>{% for s in solicitudes %}<li>{{ s.numero }} — {{ s.get_estado_display }}</li>{% empty %}<li>No hay solicitudes.</li>{% endfor %}</ul>
+<p><a class="boton" href="{% url 'subir' %}">Subir ZIP</a></p>
+<form method="get" class="filtro">
+  {% for c in filtro %}<label>{{ c.label }} {{ c }}</label>{% endfor %}
+  <button>Filtrar</button>
+</form>
+<div class="tabla"><table>
+  <thead><tr><th>Expediente</th><th>Tipo</th><th>Estado</th><th>Creada</th></tr></thead>
+  <tbody>
+  {% for s in pagina %}<tr>
+    <td><a href="{% url 'detalle' s.numero %}">{{ s.numero }}</a></td><td>{{ s.tipo.nombre }}</td>
+    <td>{{ s.get_estado_display }}</td><td>{{ s.creada|date:"d/m/Y H:i" }}</td>
+  </tr>{% empty %}<tr><td colspan="4">No hay solicitudes.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% include "solicitudes/_paginas.html" %}
 {% endblock %}

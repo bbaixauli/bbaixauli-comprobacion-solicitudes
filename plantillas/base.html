@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block titulo %}Comprobación de solicitudes{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'estilo.css' %}">
+  {% block cabecera %}{% endblock %}
 </head>
 <body>
 {% if user.is_authenticated %}

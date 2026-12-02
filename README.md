@@ -17,7 +17,7 @@ docker compose exec web python manage.py crear_cuenta_emergencia NOMBRE
 - Fuera de desarrollo (`DEBUG=0`) las cookies exigen HTTPS.
 
 ## Desarrollo
-Requiere [uv](https://docs.astral.sh/uv/), las cabeceras de libldap y libsasl (`libldap2-dev libsasl2-dev` en Debian) y un PostgreSQL accesible con un usuario que pueda crear bases de datos (variables `POSTGRES_*`).
+Requiere [uv](https://docs.astral.sh/uv/), las cabeceras de libldap y libsasl, Tesseract con español y catalán (`libldap2-dev libsasl2-dev tesseract-ocr tesseract-ocr-spa tesseract-ocr-cat` en Debian) y un PostgreSQL accesible con un usuario que pueda crear bases de datos (variables `POSTGRES_*`).
 ```sh
 export DEBUG=1 POSTGRES_PASSWORD=...
 uv sync

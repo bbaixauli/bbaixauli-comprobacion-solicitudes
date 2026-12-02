@@ -2,7 +2,7 @@ import uuid
 
 from django.conf import settings
 from django.core.validators import RegexValidator
-from django.db import models
+from django.db import models, transaction
 from django.db.models import F, Q
 from django.db.models.functions import Substr
 
@@ -84,9 +84,39 @@ class Solicitud(models.Model):
             self.tipo_id = self.numero[5:11]
         super().save(*args, **kwargs)
 
+    @property
+    def envio_actual(self):
+        return self.envios.first()
+
+    def recalcular_estado(self):
+        """Estado según el último envío; los anteriores no influyen."""
+        with transaction.atomic():
+            solicitud = Solicitud.objects.select_for_update().get(pk=self.pk)
+            envio = solicitud.envio_actual
+            if envio is None:
+                return
+            en_curso = [Fichero.Estado.PENDIENTE, Fichero.Estado.PROCESANDO]
+            if envio.estado == Envio.Estado.ERROR:
+                solicitud.estado = self.Estado.ERROR
+            elif (
+                envio.estado == Envio.Estado.PENDIENTE
+                or envio.ficheros.filter(estado__in=en_curso).exists()
+            ):
+                solicitud.estado = self.Estado.PROCESANDO
+            else:
+                # Los ficheros con error se muestran, pero no impiden revisar el resto.
+                solicitud.estado = self.Estado.REVISABLE
+            solicitud.save(update_fields=["estado"])
+        self.estado = solicitud.estado
+
 
 class Envio(models.Model):
     """Cada ZIP recibido. Una nueva subida crea otra versión."""
+
+    class Estado(models.TextChoices):
+        PENDIENTE = "pendiente", "Pendiente"
+        EXTRAIDO = "extraido", "Extraído"
+        ERROR = "error", "Error"
 
     solicitud = models.ForeignKey(Solicitud, models.CASCADE, related_name="envios")
     version = models.PositiveIntegerField()
@@ -95,6 +125,8 @@ class Envio(models.Model):
     sha256 = models.CharField(max_length=64)
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, models.PROTECT, related_name="envios")
     recibido = models.DateTimeField(auto_now_add=True)
+    estado = models.CharField(max_length=10, choices=Estado, default=Estado.PENDIENTE)
+    error = models.TextField(blank=True)
 
     class Meta:
         verbose_name = "envío"
@@ -123,8 +155,10 @@ class Fichero(models.Model):
 
     envio = models.ForeignKey(Envio, models.CASCADE, related_name="ficheros")
     ruta_original = models.CharField("ruta dentro del ZIP", max_length=1024)
-    archivo = models.FileField(upload_to=ruta_fichero)
-    sha256 = models.CharField(max_length=64)
+    # Vacíos si el fichero estaba dañado dentro del ZIP.
+    archivo = models.FileField(upload_to=ruta_fichero, blank=True)
+    sha256 = models.CharField(max_length=64, blank=True)
+    num_paginas = models.PositiveIntegerField("páginas", null=True, blank=True)
     estado = models.CharField(max_length=12, choices=Estado, default=Estado.PENDIENTE)
     error = models.TextField(blank=True)
 
@@ -133,12 +167,43 @@ class Fichero(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["envio", "ruta_original"], name="fichero_ruta_unica"),
             models.CheckConstraint(
-                condition=Q(sha256__regex=PATRON_SHA256), name="fichero_sha256_valido"
+                condition=Q(sha256__regex=PATRON_SHA256) | Q(sha256="", archivo=""),
+                name="fichero_sha256_valido",
             ),
         ]
 
     def __str__(self):
         return self.ruta_original
+
+
+class Pagina(models.Model):
+    class Origen(models.TextChoices):
+        NATIVO = "nativo", "Texto del PDF"
+        OCR = "ocr", "OCR"
+        MIXTO = "mixto", "Texto del PDF y OCR"
+        ERROR = "error", "Error"
+
+    fichero = models.ForeignKey(Fichero, models.CASCADE, related_name="paginas")
+    numero = models.PositiveIntegerField("número")
+    origen = models.CharField(max_length=10, choices=Origen)
+    texto_nativo = models.TextField(blank=True)
+    texto_ocr = models.TextField("texto de OCR", blank=True)
+    error = models.TextField(blank=True)
+
+    class Meta:
+        verbose_name = "página"
+        ordering = ["numero"]
+        constraints = [
+            models.UniqueConstraint(fields=["fichero", "numero"], name="pagina_unica"),
+            models.CheckConstraint(condition=Q(numero__gte=1), name="pagina_numero_positivo"),
+        ]
+
+    def __str__(self):
+        return f"{self.fichero} p. {self.numero}"
+
+    @property
+    def texto(self):
+        return "\n\n".join(t for t in (self.texto_nativo, self.texto_ocr) if t)
 
 
 class Documento(models.Model):

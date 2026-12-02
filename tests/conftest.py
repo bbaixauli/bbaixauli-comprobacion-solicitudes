@@ -4,6 +4,7 @@ import pytest
 
 from configuracion.models import TipoExpediente
 from cuentas.models import ConfigLDAP, Usuario
+from solicitudes.models import Envio, Fichero, Solicitud
 
 CLAVE = "Ficticia-2026"
 USUARIOS_DN = "CN=Users,DC=pruebas,DC=test"
@@ -20,6 +21,37 @@ def crear_usuario(db):
 @pytest.fixture
 def tipo(db):
     return TipoExpediente.objects.create(codigo="001234", nombre="Ayuda", prompt_informe="Hola")
+
+
+@pytest.fixture(autouse=True)
+def datos(settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path / "datos"
+    return settings.MEDIA_ROOT
+
+
+@pytest.fixture
+def gestor(client, crear_usuario):
+    usuario = crear_usuario("gestor", "gestor")
+    client.force_login(usuario, "cuentas.backends.LocalBackend")
+    return client
+
+
+@pytest.fixture
+def crear_fichero(tipo, crear_usuario):
+    def crear(**otros):
+        solicitud = Solicitud.objects.create(numero="2026-001234-000001")
+        envio = Envio.objects.create(
+            solicitud=solicitud,
+            version=1,
+            nombre_original="x.zip",
+            sha256="a" * 64,
+            usuario=crear_usuario("remitente", "gestor"),
+            estado="extraido",
+        )
+        datos = {"ruta_original": "a.pdf", "archivo": "a", "sha256": "a" * 64} | otros
+        return Fichero.objects.create(envio=envio, **datos)
+
+    return crear
 
 
 @pytest.fixture
