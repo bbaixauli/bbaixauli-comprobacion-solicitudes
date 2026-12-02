@@ -1,0 +1,11 @@
+FROM python:3.13-slim
+COPY --from=ghcr.io/astral-sh/uv:0.13 /uv /bin/uv
+ENV PYTHONUNBUFFERED=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never PATH="/app/.venv/bin:$PATH"
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+COPY . .
+RUN DEBUG=1 python manage.py collectstatic --noinput \
+    && useradd --uid 10001 app && mkdir /datos && chown app /datos
+USER app
+CMD ["gunicorn", "config.wsgi", "--bind", "0.0.0.0:8000", "--workers", "3", "--access-logfile", "-"]

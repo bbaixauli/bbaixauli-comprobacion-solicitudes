@@ -1,0 +1,44 @@
+name: CI
+on:
+  push: {branches: [main]}
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17
+        env: {POSTGRES_DB: solicitudes, POSTGRES_USER: solicitudes, POSTGRES_PASSWORD: ci}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -h 127.0.0.1" --health-interval 3s --health-retries 20
+    env: {DEBUG: "1", POSTGRES_PASSWORD: ci}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with: {python-version: "3.13"}
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run python manage.py makemigrations --check --dry-run
+      - run: uv run pytest -q
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker compose up --build --detach --wait --wait-timeout 180 web worker
+      - run: curl --fail --silent http://localhost:8000/salud/
+      - name: El worker ejecuta una tarea
+        run: |
+          docker compose exec -T web python manage.py shell -c \
+            "from solicitudes.tasks import diagnostico; diagnostico.defer(texto='compose')"
+          for i in $(seq 20); do
+            docker compose logs worker | grep -q "Tarea de diagnóstico ejecutada: compose" && exit 0
+            sleep 1
+          done
+          exit 1
+      - name: El usuario sin privilegios puede escribir en el volumen
+        run: docker compose exec -T web sh -c 'test "$(id -u)" != 0 && touch /datos/prueba'
+      - if: failure()
+        run: docker compose logs
