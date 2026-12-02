@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Borrar {{ objeto }}</h1>
+<form method="post" class="ficha">{% csrf_token %}
+  <p>Esta acción no se puede deshacer.</p>
+  <button class="boton">Borrar</button> <a href="{% url volver %}">Cancelar</a>
+</form>
+{% endblock %}

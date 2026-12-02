@@ -4,6 +4,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 
+from configuracion.models import TipoExpediente
 from solicitudes.models import Documento, Envio, Fichero, Solicitud, ruta_envio, ruta_fichero
 
 pytestmark = pytest.mark.django_db
@@ -16,7 +17,7 @@ def usuario():
 
 
 @pytest.fixture
-def solicitud():
+def solicitud(tipo):
     return Solicitud.objects.create(numero="2026-001234-000056")
 
 
@@ -39,7 +40,7 @@ def fichero(envio):
 
 def test_partes_del_numero(solicitud):
     solicitud.refresh_from_db()
-    partes = (solicitud.anyo, solicitud.codigo_tipo, solicitud.secuencial)
+    partes = (solicitud.anyo, solicitud.tipo_id, solicitud.secuencial)
     assert partes == ("2026", "001234", "000056")
 
 
@@ -70,6 +71,25 @@ def test_numero_invalido_rechazado_en_base_de_datos(numero):
 def test_numero_invalido_rechazado_en_validacion(numero):
     with pytest.raises(ValidationError):
         Solicitud(numero=numero).full_clean()
+
+
+def test_tipo_no_configurado_rechazado(tipo):
+    from django.db import connection
+
+    with pytest.raises(IntegrityError):
+        Solicitud.objects.create(numero="2026-999999-000001")
+        connection.check_constraints()
+
+
+def test_el_tipo_se_obtiene_del_numero(tipo):
+    otro = TipoExpediente.objects.create(codigo="000002", nombre="Otro tipo")
+    assert Solicitud.objects.create(numero="2026-000002-000001").tipo == otro
+
+
+def test_tipo_distinto_del_numero_rechazado(tipo):
+    TipoExpediente.objects.create(codigo="000002", nombre="Otro tipo")
+    with pytest.raises(IntegrityError):
+        Solicitud.objects.create(numero="2026-001234-000001", tipo_id="000002")
 
 
 def test_visibles_para(solicitud, usuario):

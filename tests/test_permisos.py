@@ -1,6 +1,8 @@
 import pytest
 from django.urls import get_resolver
 
+from configuracion.models import TipoDocumento, TipoExpediente
+
 pytestmark = pytest.mark.django_db
 A_ENTRAR = "/entrar/?next="
 
@@ -10,6 +12,17 @@ MATRIZ = {
     "entrar/": (200, 302, 302, 302),
     "salir/": (405, 405, 405, 405),
     "admin/ldap/": (302, 403, 403, 200),
+    "admin/expedientes/": (302, 403, 403, 200),
+    "admin/expedientes/nuevo/": (302, 403, 403, 200),
+    "admin/expedientes/<int:pk>/": (302, 403, 403, 200),
+    "admin/expedientes/<int:pk>/clonar/": (302, 403, 403, 200),
+    "admin/expedientes/<int:pk>/borrar/": (302, 403, 403, 200),
+    "admin/documentos/": (302, 403, 403, 200),
+    "admin/documentos/nuevo/": (302, 403, 403, 200),
+    "admin/documentos/<int:pk>/": (302, 403, 403, 200),
+    "admin/documentos/<int:pk>/borrar/": (302, 403, 403, 200),
+    "admin/llm/": (302, 403, 403, 200),
+    "admin/limites/": (302, 403, 403, 200),
     "salud/": (200, 200, 200, 200),
 }
 
@@ -39,7 +52,18 @@ def test_matriz(client, crear_usuario, ruta, indice, rol):
             u.rol, u.guid_ad = "", uuid.uuid4()
             u.save()
             client.force_login(u, "cuentas.backends.ADBackend")
-    r = client.get(f"/{ruta}")
+    pk = {
+        "admin/expedientes/": TipoExpediente.objects.create(codigo="000001", nombre="x").pk,
+        "admin/documentos/": TipoDocumento.objects.create(nombre="x").pk,
+    }
+    for prefijo, valor in pk.items():
+        if ruta.startswith(prefijo):
+            ruta_real = ruta.replace("<int:pk>", str(valor))
+            break
+    else:
+        ruta_real = ruta
+    assert "<" not in ruta_real
+    r = client.get(f"/{ruta_real}")
     assert r.status_code == MATRIZ[ruta][indice]
     if rol is None and r.status_code == 302:
         assert r.url.startswith(A_ENTRAR)
@@ -73,3 +97,11 @@ def test_csrf_obligatorio(crear_usuario):
     c = Client(enforce_csrf_checks=True)
     c.force_login(crear_usuario("u", "admin"), "cuentas.backends.LocalBackend")
     assert c.post("/admin/ldap/", {}).status_code == 403
+
+
+@pytest.mark.parametrize("ruta", [r for r in MATRIZ if r.startswith("admin/")])
+def test_un_gestor_no_puede_enviar_datos_de_administracion(client, crear_usuario, ruta):
+    tipo = TipoExpediente.objects.create(codigo="000001", nombre="x")
+    client.force_login(crear_usuario("u", "gestor"), "cuentas.backends.LocalBackend")
+    assert client.post("/" + ruta.replace("<int:pk>", str(tipo.pk))).status_code == 403
+    assert TipoExpediente.objects.count() == 1

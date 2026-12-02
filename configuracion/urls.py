@@ -1,0 +1,17 @@
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path("expedientes/", views.expedientes, name="expedientes"),
+    path("expedientes/nuevo/", views.expediente, name="expediente_nuevo"),
+    path("expedientes/<int:pk>/", views.expediente, name="expediente"),
+    path("expedientes/<int:pk>/clonar/", views.expediente_clonar, name="expediente_clonar"),
+    path("expedientes/<int:pk>/borrar/", views.expediente_borrar, name="expediente_borrar"),
+    path("documentos/", views.documentos, name="documentos"),
+    path("documentos/nuevo/", views.documento, name="documento_nuevo"),
+    path("documentos/<int:pk>/", views.documento, name="documento"),
+    path("documentos/<int:pk>/borrar/", views.documento_borrar, name="documento_borrar"),
+    path("llm/", views.config_llm, name="config_llm"),
+    path("limites/", views.limites, name="limites"),
+]

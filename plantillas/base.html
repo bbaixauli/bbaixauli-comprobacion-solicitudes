@@ -11,7 +11,13 @@
 <header>
   <nav>
     <a href="{% url 'inicio' %}">Solicitudes</a>
-    {% if user.es_admin %}<a href="{% url 'config_ldap' %}">Active Directory</a>{% endif %}
+    {% if user.es_admin %}
+    <a href="{% url 'expedientes' %}">Expedientes</a>
+    <a href="{% url 'documentos' %}">Documentos</a>
+    <a href="{% url 'config_llm' %}">LLM</a>
+    <a href="{% url 'limites' %}">Límites</a>
+    <a href="{% url 'config_ldap' %}">Active Directory</a>
+    {% endif %}
   </nav>
   <form method="post" action="{% url 'salir' %}">{% csrf_token %}
     <span>{{ user.get_full_name|default:user.username }} ({{ user.get_rol_display }})</span>

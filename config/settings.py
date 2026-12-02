@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "procrastinate.contrib.django",
     "cuentas",
+    "configuracion",
     "solicitudes",
 ]
 MIDDLEWARE = [

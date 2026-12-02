@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Clonar {{ objeto }}</h1>
+<form method="post" class="ficha">{% csrf_token %}
+  {{ form.as_p }}
+  <button class="boton">Clonar</button> <a href="{% url 'expedientes' %}">Cancelar</a>
+</form>
+{% endblock %}

@@ -10,3 +10,9 @@ main { max-width: 60rem; margin: 0 auto; padding: 1rem; }
 .aviso { padding: .5rem 1rem; background: #fff; border: 1px solid currentColor; border-radius: 6px; }
 .aviso.success { color: #17632f; }
 button { padding: .35rem .9rem; font: inherit; cursor: pointer; }
+.ficha.ancha { max-width: none; }
+.boton { display: inline-block; padding: .35rem .9rem; background: #1f3a5f; color: #fff; border: 0; border-radius: 4px; text-decoration: none; }
+.tabla { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; background: #fff; }
+th, td { padding: .4rem .6rem; border: 1px solid #d5dae1; text-align: left; vertical-align: top; }
+td input:not([type=checkbox]), td select { box-sizing: border-box; width: 100%; min-width: 6rem; font: inherit; }
