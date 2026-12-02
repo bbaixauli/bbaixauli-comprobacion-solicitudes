@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+.pytest_cache/
+.ruff_cache/
+/datos/
+/staticfiles/
+# Nunca versionar documentación de solicitudes
+*.zip
+*.pdf

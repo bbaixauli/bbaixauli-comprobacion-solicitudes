@@ -1,0 +1,33 @@
+[project]
+name = "comprobacion-solicitudes"
+version = "0.1.0"
+description = "Comprueba solicitudes de procedimientos."
+requires-python = ">=3.13"
+dependencies = [
+    "django~=5.2.0",
+    "gunicorn>=27.0.1",
+    "procrastinate[django]>=3.12.0",
+    "psycopg[binary]>=3.3.9",
+    "whitenoise>=6.12.0",
+]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["*/migrations"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "DJ", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-django>=4.14.0",
+    "ruff>=0.17.6",
+]
