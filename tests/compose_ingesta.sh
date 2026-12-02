@@ -1,0 +1,34 @@
+#!/bin/bash
+# Ingesta real con el worker de Compose: todos los ficheros deben acabar procesados.
+set -euo pipefail
+docker compose exec -T web python - <<'PY'
+import io, zipfile, django
+from PIL import Image, ImageDraw, ImageFont
+import os
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+django.setup()
+from configuracion.models import TipoExpediente
+from cuentas.models import Usuario
+from solicitudes.ingesta import ingestar_zip
+
+im = Image.new("L", (1654, 2339), 255)
+ImageDraw.Draw(im).text((150, 200), "SOLICITUD DE AYUDA", fill=0, font=ImageFont.load_default(70))
+pdf = io.BytesIO()
+im.save(pdf, "PDF", resolution=200)
+TipoExpediente.objects.get_or_create(codigo="001234", defaults={"nombre": "Prueba"})
+usuario, _ = Usuario.objects.get_or_create(username="prueba", rol="gestor")
+for i in range(3):
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        for j in range(4):
+            z.writestr(f"{j}.pdf", pdf.getvalue())
+    ingestar_zip(b, f"2026-001234-00000{i}.zip", usuario)
+PY
+consulta() { docker compose exec -T db psql -U solicitudes -Atc "$1"; }
+for _ in $(seq 60); do
+  [ "$(consulta "select count(*) from solicitudes_solicitud where estado='revisable'")" = 3 ] && break
+  sleep 2
+done
+consulta "select estado, count(*) from solicitudes_fichero group by 1"
+[ "$(consulta "select count(*) from solicitudes_fichero where estado='procesado'")" = 12 ]
+[ "$(consulta "select count(*) from solicitudes_pagina where texto_ocr like '%SOLICITUD DE AYUDA%'")" = 12 ]

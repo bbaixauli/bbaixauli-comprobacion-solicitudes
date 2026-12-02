@@ -9,6 +9,10 @@ A_ENTRAR = "/entrar/?next="
 # Toda URL debe figurar aquí. Código esperado con GET: anónimo, sin rol, gestor y admin.
 MATRIZ = {
     "": (302, 403, 200, 200),
+    "subir/": (302, 403, 200, 200),
+    "solicitudes/<str:numero>/": (302, 403, 200, 200),
+    "ficheros/<int:pk>/texto/": (302, 403, 200, 200),
+    "ficheros/<int:pk>/reintentar/": (302, 403, 405, 405),
     "entrar/": (200, 302, 302, 302),
     "salir/": (405, 405, 405, 405),
     "admin/ldap/": (302, 403, 403, 200),
@@ -42,7 +46,7 @@ def test_todas_las_urls_estan_en_la_matriz():
 
 @pytest.mark.parametrize("ruta", MATRIZ)
 @pytest.mark.parametrize(("indice", "rol"), enumerate([None, "", "gestor", "admin"]))
-def test_matriz(client, crear_usuario, ruta, indice, rol):
+def test_matriz(client, crear_usuario, crear_fichero, ruta, indice, rol):
     if rol is not None:
         u = crear_usuario("u", rol or "gestor")
         client.force_login(u, "cuentas.backends.LocalBackend")
@@ -52,13 +56,16 @@ def test_matriz(client, crear_usuario, ruta, indice, rol):
             u.rol, u.guid_ad = "", uuid.uuid4()
             u.save()
             client.force_login(u, "cuentas.backends.ADBackend")
+    fichero = crear_fichero()
     pk = {
+        "solicitudes/": fichero.envio.solicitud.numero,
+        "ficheros/": fichero.pk,
         "admin/expedientes/": TipoExpediente.objects.create(codigo="000001", nombre="x").pk,
         "admin/documentos/": TipoDocumento.objects.create(nombre="x").pk,
     }
     for prefijo, valor in pk.items():
         if ruta.startswith(prefijo):
-            ruta_real = ruta.replace("<int:pk>", str(valor))
+            ruta_real = ruta.replace("<int:pk>", str(valor)).replace("<str:numero>", str(valor))
             break
     else:
         ruta_real = ruta

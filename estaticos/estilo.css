@@ -16,3 +16,7 @@ button { padding: .35rem .9rem; font: inherit; cursor: pointer; }
 table { width: 100%; border-collapse: collapse; background: #fff; }
 th, td { padding: .4rem .6rem; border: 1px solid #d5dae1; text-align: left; vertical-align: top; }
 td input:not([type=checkbox]), td select { box-sizing: border-box; width: 100%; min-width: 6rem; font: inherit; }
+.filtro { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: end; margin-bottom: 1rem; }
+.filtro label { display: flex; flex-direction: column; }
+.filtro input, .filtro select { font: inherit; padding: .3rem; }
+pre { padding: 1rem; background: #fff; border: 1px solid #d5dae1; border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }

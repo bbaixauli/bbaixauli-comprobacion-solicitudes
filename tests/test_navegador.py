@@ -1,5 +1,6 @@
 import os
 import re
+import threading
 
 import pytest
 
@@ -66,3 +67,39 @@ def test_definir_un_expediente_completo(pagina):
     assert esperado.obligatorio
     if os.environ.get("CAPTURA"):
         pagina.screenshot(path=os.environ["CAPTURA"], full_page=True)
+
+
+def test_subir_procesar_y_ver_texto(pagina, tmp_path, datos):
+    from procrastinate.contrib.django import app
+
+    from . import pdfs
+    from .test_ingesta import hacer_zip
+
+    TipoExpediente.objects.create(codigo="001234", nombre="Ayuda")
+    ruta = tmp_path / "2026-001234-000001.zip"
+    ruta.write_bytes(
+        hacer_zip({"escaneado.pdf": pdfs.pdf(pdfs.con_sello), "malo.pdf": b"%PDF-1.4 x"}).getvalue()
+    )
+    pagina.click("text=Subir ZIP")
+    pagina.set_input_files("[name=ficheros]", ruta)
+    pagina.click("button:text-is('Subir')")
+    pagina.wait_for_selector("text=recibido (versión 1)")
+
+    def trabajar():  # en otro hilo: Playwright ya ocupa el bucle asíncrono de este
+        with app.replace_connector(app.connector.get_worker_connector()) as worker:
+            worker.run_worker(wait=False, install_signal_handlers=False, listen_notify=False)
+
+    hilo = threading.Thread(target=trabajar)
+    hilo.start()
+    hilo.join(60)
+
+    pagina.click("a:text-is('2026-001234-000001')")
+    pagina.wait_for_selector("text=El PDF está dañado")
+    assert "Revisable" in pagina.content()
+    if os.environ.get("CAPTURA"):
+        pagina.screenshot(path=os.environ["CAPTURA"], full_page=True)
+    pagina.click("text=Ver texto")
+    pagina.wait_for_selector("text=SOLICITUD DE AYUDA")
+    pagina.go_back()
+    pagina.click("text=Reintentar")
+    pagina.wait_for_selector("text=Se volverá a procesar")
