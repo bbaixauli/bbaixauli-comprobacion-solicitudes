@@ -26,12 +26,15 @@ ACCIONES = {
     "config_llm": (None, "configurar LLM"),
     "limites": (None, "configurar límites"),
     "config_ldap": (None, "configurar directorio"),
+    "conservacion": (None, "configurar conservación"),
+    "retener": (None, "cambiar retención"),
+    "recuperar": (None, "recuperar tareas"),
     "auditoria": ("consultar auditoría", None),
 }
 # Listados y formularios vacíos, o lo que se registra en otro sitio: el acceso, con señales, y
 # las aportaciones, en la ingesta (valen también para la entrada automática).
 SIN_REGISTRO = {
-    "inicio", "subir", "aportar", "entrar", "salir", "salud", "expedientes", "documentos",
+    "inicio", "subir", "aportar", "entrar", "salir", "salud", "expedientes", "documentos", "estado",
 }  # fmt: skip
 # Consultas repetidas en poco tiempo (recargas, páginas de un visor) se registran una vez.
 REPETICION_MINUTOS = 10

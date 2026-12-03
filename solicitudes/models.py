@@ -29,6 +29,16 @@ class SolicitudQuerySet(models.QuerySet):
         return self.none()
 
 
+class Recuperable(models.Model):
+    """Se procesa en segundo plano y puede quedar a medias. Ver operacion/recuperacion.py."""
+
+    huerfano_desde = models.DateTimeField(null=True, editable=False)
+    recuperaciones = models.PositiveSmallIntegerField(default=0, editable=False)
+
+    class Meta:
+        abstract = True
+
+
 class Solicitud(models.Model):
     class Estado(models.TextChoices):
         RECIBIDA = "recibida", "Recibida"
@@ -62,6 +72,9 @@ class Solicitud(models.Model):
     )
     estado = models.CharField(max_length=12, choices=Estado, default=Estado.RECIBIDA)
     creada = models.DateTimeField(auto_now_add=True)
+    retenida = models.BooleanField(
+        default=False, help_text="No se borra aunque venza su plazo de conservación."
+    )
 
     objects = SolicitudQuerySet.as_manager()
 
@@ -131,7 +144,7 @@ class Solicitud(models.Model):
         self.estado = solicitud.estado
 
 
-class Envio(models.Model):
+class Envio(Recuperable):
     """Cada aportación recibida, como ZIP. Añade a las anteriores o las sustituye."""
 
     class Estado(models.TextChoices):
@@ -165,7 +178,7 @@ class Envio(models.Model):
         return f"{self.solicitud} v{self.version}"
 
 
-class Fichero(models.Model):
+class Fichero(Recuperable):
     """Fichero contenido en un ZIP; el original nunca se modifica."""
 
     class Estado(models.TextChoices):
@@ -250,7 +263,7 @@ class Pagina(models.Model):
         return "\n\n".join(t for t in (self.texto_nativo, self.texto_ocr) if t)
 
 
-class Documento(models.Model):
+class Documento(Recuperable):
     """Documento lógico: un rango de páginas, o el fichero entero si no hay rango."""
 
     class Estado(models.TextChoices):
@@ -410,7 +423,7 @@ class CorreccionValor(models.Model):
         return f"{self.etiqueta}: {self.valor}"
 
 
-class Informe(models.Model):
+class Informe(Recuperable):
     class Estado(models.TextChoices):
         PENDIENTE = "pendiente", "Pendiente"
         GENERANDO = "generando", "Generando"

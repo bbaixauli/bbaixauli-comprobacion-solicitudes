@@ -101,6 +101,7 @@ def test_otras_llaves_se_admiten(texto):
 
 def test_el_admin_ve_el_error_al_guardar(admin, tipo):
     datos = {
+        "conservacion": "defecto",
         "nombre": "Beca", "prompt_informe": "Usa {{inventada}}", "filas-TOTAL_FORMS": 0,
         "filas-INITIAL_FORMS": 0,
     }  # fmt: skip

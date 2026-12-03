@@ -4,7 +4,8 @@
 {% block contenido %}
 <p><a href="{% url 'inicio' %}">← Solicitudes</a></p>
 <h1>{{ solicitud.numero }}</h1>
-<p>{{ solicitud.tipo.nombre }} · <strong>{{ solicitud.get_estado_display }}</strong></p>
+<p>{{ solicitud.tipo.nombre }} · <strong>{{ solicitud.get_estado_display }}</strong>{% if solicitud.retenida %} · retenida: no se borra{% elif vence %} · se conserva hasta el {{ vence|date:"d/m/Y" }}{% endif %}</p>
+{% if user.es_admin %}<form method="post" action="{% url 'retener' solicitud.numero %}">{% csrf_token %}<input type="hidden" name="retenida" value="{{ solicitud.retenida|yesno:"0,1" }}"><button>{{ solicitud.retenida|yesno:"Dejar de retener,Retener (no borrar)" }}</button></form>{% endif %}
 {% if envio %}
 {% if not es_actual %}<p class="aviso">Estás viendo la solicitud como quedó tras la aportación {{ envio.version }}. <a href="{% url 'detalle' solicitud.numero %}">Ver la actual</a></p>{% endif %}
 {% if revision.faltan %}

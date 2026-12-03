@@ -24,6 +24,22 @@ class TipoExpediente(models.Model):
     nombre = models.CharField(max_length=200)
     descripcion = models.TextField("descripción", blank=True)
     prompt_informe = models.TextField("prompt del informe", blank=True)
+
+    class Conservacion(models.TextChoices):
+        DEFECTO = "defecto", "Plazo por defecto"
+        DIAS = "dias", "Plazo propio"
+        SIEMPRE = "siempre", "No borrar"
+
+    conservacion = models.CharField(
+        "conservación", max_length=10, choices=Conservacion, default=Conservacion.DEFECTO
+    )
+    conservacion_dias = models.PositiveIntegerField(
+        "días de conservación",
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(36500)],
+        help_text="Solo con plazo propio. Desde la última aportación.",
+    )
     activo = models.BooleanField(
         default=True, help_text="Solo se admiten solicitudes de tipos activos."
     )
@@ -52,6 +68,8 @@ class TipoExpediente(models.Model):
             nombre=nombre,
             descripcion=self.descripcion,
             prompt_informe=self.prompt_informe,
+            conservacion=self.conservacion,
+            conservacion_dias=self.conservacion_dias,
             activo=False,
         )
         for esperado in self.esperados.all():

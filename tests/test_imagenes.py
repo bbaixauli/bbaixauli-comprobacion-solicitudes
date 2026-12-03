@@ -22,6 +22,8 @@ from .test_analisis import CITA_NIF, NADA, clasificacion, responder
 from .test_ingesta import NOMBRE, PDF, hacer_zip, ingestar_zip
 
 pytestmark = pytest.mark.django_db
+# En las pruebas de migración, estas aplicaciones no retroceden.
+ACTUALES = ("cuentas", "configuracion")
 register_heif_opener()
 RUTA = "/solicitudes/2026-001234-000001/"
 # Un NIF que leen bien las distintas versiones de Tesseract.
@@ -444,8 +446,8 @@ def test_migracion_marca_los_pdf(transactional_db):
     try:
         e = MigrationExecutor(connection)
         e.migrate([("solicitudes", "0010_reemplazos")])
-        usuarios = next(n for n in e.loader.graph.leaf_nodes() if n[0] == "cuentas")
-        v = e.loader.project_state([("solicitudes", "0010_reemplazos"), usuarios]).apps
+        actuales = [n for n in e.loader.graph.leaf_nodes() if n[0] in ACTUALES]
+        v = e.loader.project_state([("solicitudes", "0010_reemplazos"), *actuales]).apps
         t = v.get_model("configuracion", "TipoExpediente").objects.create(codigo="001234")
         s = v.get_model("solicitudes", "Solicitud").objects.create(
             numero="2026-001234-000001", tipo=t

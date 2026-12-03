@@ -1,0 +1,58 @@
+# Uso
+
+## Gestores
+
+### Subir documentación
+En **Solicitudes → Subir ZIP**. El nombre debe empezar por el número de expediente, por ejemplo `2026-001234-000001.zip` o `2026-001234-000001_subsanacion.zip`. Se pueden subir varios a la vez; cada uno muestra su resultado.
+
+Si el expediente ya existe, la documentación **se añade**. Elige «Sustituirla» para que lo anterior deje de contar (no se borra). Desde la propia solicitud, **Añadir documentación** admite también PDF e imágenes sueltas.
+
+Los ficheros idénticos a otros ya aportados no se vuelven a procesar.
+
+### Revisar una solicitud
+- **Falta documentación obligatoria**: lo calcula la aplicación. Si además indica que puede estar en algo sin analizar, revisa las secciones «Sin analizar» y «Ficheros».
+- **Documentos esperados**: lo encontrado y sus datos. Un texto en rojo es un aviso: cita no encontrada, NIF incorrecto, fecha imposible…
+- **No reconocidos**: ábrelos e indica su tipo si corresponde a alguno esperado.
+
+### Corregir
+Abre un documento. A la izquierda está la página y a la derecha, sus datos; cada cita enlaza con su página.
+- **Tipo**: al cambiarlo se extraen los campos del nuevo. Al confirmarlo, un nuevo análisis no lo cambia.
+- **Datos**: lo extraído se conserva y la corrección se puede deshacer. Corregir un dato confirma el tipo.
+- **Resumen y respuesta**: los redacta el modelo. Revísalos.
+- **Reemplazado por otro documento**: deja de contar el antiguo, sin borrarlo.
+- **Analizar de nuevo** no pierde las correcciones.
+
+### Informe
+**Generar informe** crea una versión nueva; las anteriores se conservan. La tabla de documentación no se puede editar; el texto, sí. Antes de usarlo, atiende los avisos:
+- **Datos que no figuran en la información utilizada**: pueden ser inventados o un cálculo del modelo. La ausencia de avisos no garantiza que el texto sea correcto.
+- **Los datos han cambiado**: genera otro.
+
+## Administradores
+
+### Tipos de documento
+Catálogo común a todos los expedientes: cambiar los campos de «DNI» afecta a todos los que lo usan.
+- **Descripción**: ayuda al modelo a reconocerlo.
+- **Campos**: la clave, en minúsculas y sin espacios, y el tipo, que decide cómo se valida.
+- **Generar resumen** y **Pregunta**: hasta dos llamadas más al modelo por documento, o varias si es largo.
+
+### Tipos de expediente
+El código son las seis cifras centrales del número y no se puede cambiar. Indica los documentos esperados y si son obligatorios. Clonar crea una copia inactiva.
+
+El **prompt del informe** admite variables:
+
+| Variable | Contenido |
+|---|---|
+| `{{expediente}}`, `{{tipo_expediente}}`, `{{fecha}}` | Datos generales |
+| `{{documentos}}` | Documentos esperados, los encontrados y sus datos |
+| `{{faltan}}` | Obligatorios que faltan |
+| `{{no_reconocidos}}`, `{{sin_analizar}}` | El resto |
+| `{{informacion}}` | Todo lo anterior; se añade si no usas ninguna de datos |
+
+### Conservación
+En **Conservación** está el plazo por defecto; cada tipo puede usar ese, uno propio o no borrar nunca. Cuenta desde la última aportación. **Sin plazo no se borra nada.** El borrado es diario y definitivo; si un cambio fuera a borrar solicitudes ya, pide confirmación. Una solicitud se puede **retener** desde su página.
+
+### Otras pantallas
+- **LLM**: conexión, modelo y formato de salida. «Probar conexión» indica qué formatos admite.
+- **Active Directory**: «Probar conexión» admite un usuario para ver qué rol tendría.
+- **Estado**: procesos, cola, errores, uso del LLM y espacio en disco.
+- **Auditoría**: accesos, consultas, descargas y cambios. Las consultas repetidas se registran una vez cada diez minutos.
