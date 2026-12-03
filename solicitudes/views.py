@@ -10,6 +10,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
+from operacion.conservacion import vence
+
 from . import formatos, informes, ocr
 from .forms import AportarForm, FiltroForm, InformeForm, SubidaForm, TipoForm
 from .ingesta import ErrorIngesta, aportar, ingestar_zip, numero_expediente
@@ -109,6 +111,7 @@ def detalle(request, numero):
             "ficheros": ficheros,
             "revision": revision,
             "form": AportarForm(),
+            "vence": vence(solicitud),
             "informes": solicitud.informes.select_related("usuario"),
             "es_actual": envio is not None and envio == envios.first(),
         },
@@ -160,7 +163,7 @@ def reintentar(request, pk):
     reintentable = Fichero.objects.filter(pk=pk, estado__in=[E.ERROR, E.NO_PROCESADO])
     with transaction.atomic():
         aceptado = fichero.se_puede_reintentar and reintentable.update(
-            estado=E.PENDIENTE, formato=fichero.detectar_formato()
+            estado=E.PENDIENTE, formato=fichero.detectar_formato(), recuperaciones=0
         )
         if aceptado:
             procesar_fichero.defer(fichero_id=pk)
@@ -438,7 +441,7 @@ def reintentar_informe(request, pk):
         en_curso = [Informe.Estado.PENDIENTE, Informe.Estado.GENERANDO]
         libre = not i.solicitud.informes.filter(estado__in=en_curso).exists()
         aceptado = libre and Informe.objects.filter(pk=pk, estado=Informe.Estado.ERROR).update(
-            estado=Informe.Estado.PENDIENTE
+            estado=Informe.Estado.PENDIENTE, recuperaciones=0
         )
         if aceptado:
             generar_informe.defer(informe_id=pk)

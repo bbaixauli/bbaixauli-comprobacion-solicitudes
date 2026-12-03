@@ -26,6 +26,7 @@ def datos_expediente(**cambios):
         "nombre": "Beca",
         "prompt_informe": "Resume",
         "activo": "on",
+        "conservacion": "defecto",
     } | cambios
 
 

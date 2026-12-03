@@ -14,6 +14,8 @@ from solicitudes.models import Documento, Fichero, LlamadaLLM, Pagina, Solicitud
 from solicitudes.tasks import analizar_documento, preparar_analisis
 
 pytestmark = pytest.mark.django_db
+# En las pruebas de migración, estas aplicaciones no retroceden.
+ACTUALES = ("cuentas", "configuracion")
 TEXTO = "DOCUMENTO NACIONAL DE IDENTIDAD\nNIF: 12.345.678-Z\nVálido hasta 01/02/2030"
 CITA_NIF = {"valor": "12.345.678-Z", "pagina": 1, "cita": "NIF: 12.345.678-Z"}
 CITA_FECHA = {"valor": "01/02/2030", "pagina": 1, "cita": "Válido hasta 01/02/2030"}
@@ -528,8 +530,8 @@ def test_migracion_de_documentos_anteriores():
     try:
         e = MigrationExecutor(connection)
         e.migrate([("solicitudes", "0004_ingesta")])
-        usuarios = next(n for n in e.loader.graph.leaf_nodes() if n[0] == "cuentas")
-        v = e.loader.project_state([("solicitudes", "0004_ingesta"), usuarios]).apps
+        actuales = [n for n in e.loader.graph.leaf_nodes() if n[0] in ACTUALES]
+        v = e.loader.project_state([("solicitudes", "0004_ingesta"), *actuales]).apps
         tipo = v.get_model("configuracion", "TipoExpediente").objects.create(
             codigo="001234", nombre="x"
         )

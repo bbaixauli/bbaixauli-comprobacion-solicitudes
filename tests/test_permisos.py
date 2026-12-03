@@ -40,6 +40,10 @@ MATRIZ = {
     "admin/documentos/nuevo/": (302, 403, 403, 200),
     "admin/documentos/<int:pk>/": (302, 403, 403, 200),
     "admin/documentos/<int:pk>/borrar/": (302, 403, 403, 200),
+    "admin/estado/": (302, 403, 403, 200),
+    "admin/estado/recuperar/": (302, 403, 403, 405),
+    "admin/conservacion/": (302, 403, 403, 200),
+    "admin/retener/<str:numero>/": (302, 403, 403, 405),
     "admin/auditoria/": (302, 403, 403, 200),
     "admin/llm/": (302, 403, 403, 200),
     "admin/limites/": (302, 403, 403, 200),
@@ -74,6 +78,7 @@ def test_matriz(client, crear_usuario, crear_fichero, ruta, indice, rol):
             client.force_login(u, "cuentas.backends.ADBackend")
     fichero = crear_fichero(estado="no_procesado")
     pk = {
+        "admin/retener/": fichero.envio.solicitud.numero,
         "solicitudes/": fichero.envio.solicitud.numero,
         "ficheros/": fichero.pk,
         "informes/": Informe.objects.create(

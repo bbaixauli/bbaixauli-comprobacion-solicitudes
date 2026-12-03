@@ -28,6 +28,8 @@ from solicitudes.tasks import extraer_envio
 from .test_ingesta import NOMBRE, PDF, almacenados, hacer_zip, ingerir
 
 pytestmark = pytest.mark.django_db
+# En las pruebas de migración, estas aplicaciones no retroceden.
+ACTUALES = ("cuentas", "configuracion")
 RUTA = "/solicitudes/2026-001234-000001/"
 
 
@@ -476,8 +478,8 @@ def test_migracion_conserva_la_sustitucion():
     try:
         e = MigrationExecutor(connection)
         e.migrate([("solicitudes", "0008_valoracion")])
-        usuarios = next(n for n in e.loader.graph.leaf_nodes() if n[0] == "cuentas")
-        v = e.loader.project_state([("solicitudes", "0008_valoracion"), usuarios]).apps
+        actuales = [n for n in e.loader.graph.leaf_nodes() if n[0] in ACTUALES]
+        v = e.loader.project_state([("solicitudes", "0008_valoracion"), *actuales]).apps
         t = v.get_model("configuracion", "TipoExpediente").objects.create(
             codigo="001234", nombre="x"
         )

@@ -1,0 +1,71 @@
+# Desarrollo
+
+## Preparación
+Requiere [uv](https://docs.astral.sh/uv/), las cabeceras de libldap y libsasl, Tesseract con español y catalán, y un PostgreSQL con un usuario que pueda crear bases de datos.
+
+| Sistema | Paquetes |
+|---|---|
+| Debian, Ubuntu | `gcc libldap2-dev libsasl2-dev tesseract-ocr tesseract-ocr-spa tesseract-ocr-cat` |
+| Arch | `libldap libsasl tesseract tesseract-data-spa tesseract-data-cat tesseract-data-osd` |
+
+```sh
+docker run -d --rm --name pg -e POSTGRES_USER=solicitudes -e POSTGRES_PASSWORD=ci -p 127.0.0.1:5432:5432 postgres:17
+export DEBUG=1 POSTGRES_PASSWORD=ci
+uv sync
+uv run pytest
+uv run ruff check . && uv run ruff format --check .
+```
+
+## Pruebas
+Algunas se omiten si falta su entorno:
+
+```sh
+# Active Directory (Samba) en contenedor
+bash tests/ad/preparar.sh /tmp/ca.pem && AD_PRUEBAS_CA=/tmp/ca.pem uv run pytest
+# Navegador; NAVEGADOR=ruta usa un Chromium ya instalado
+uv run playwright install chromium && NAVEGADOR=1 uv run pytest -m navegador
+# Recorrido completo con Compose: ingesta, informe, copia y restauración
+docker compose up --build -d --wait web worker worker-llm
+bash tests/compose_ingesta.sh && bash tests/compose_copia.sh
+```
+`compose_copia.sh` **borra los volúmenes** del proyecto: no lo ejecutes sobre datos que quieras conservar.
+
+Dos pruebas obligan a completar listas al añadir una URL: la matriz de permisos ([tests/test_permisos.py](../tests/test_permisos.py)) y lo que se audita ([auditoria/acciones.py](../auditoria/acciones.py)).
+
+## Organización
+
+| Carpeta | Contenido |
+|---|---|
+| `cuentas` | Usuarios, Active Directory, roles, cifrado y límite de intentos |
+| `configuracion` | Tipos de expediente y documento, LLM, límites y variables de los prompts |
+| `solicitudes` | Ingesta, OCR, análisis, revisión e informes |
+| `auditoria` | Registro de actividad |
+| `operacion` | Estado, recuperación de tareas y conservación |
+| `desplegar` | Guiones de instalación y copias |
+
+## Reglas que conviene no romper
+- **Acceso**: toda consulta de solicitudes parte de `Solicitud.objects.visibles_para(usuario)`.
+- **Ficheros**: el original no se modifica y el nombre recibido no llega al disco. PDF e imágenes solo se abren en el subproceso de `solicitudes/extraccion.py`.
+- **Cola**: en el worker usa otra conexión; encola después de confirmar la transacción, nunca dentro.
+- **Tareas**: deben poder repetirse. Lo que se procese en segundo plano se añade a `operacion/recuperacion.py`.
+- **LLM**: el texto de los documentos va entre marcas imprevisibles y su respuesta se valida. Lo que pueda calcular el código no se pregunta al modelo.
+- **Registros**: sin documentos, secretos ni lo que escribe una persona al entrar.
+- **Plantillas**: sin código ni estilos en línea; la política de seguridad los bloquea.
+
+## Medir la calidad
+Con expedientes reales etiquetados, **fuera del repositorio**. Requiere el LLM y los tipos configurados. No guarda documentos ni resultados, pero los envía al LLM.
+
+```sh
+uv run python manage.py evaluar /ruta/carpeta --minimo-tipos 90 --minimo-campos 85
+```
+
+`/ruta/carpeta` contiene los ZIP y `etiquetas.json`:
+
+```json
+{
+  "2026-001234-000001.zip": {
+    "dni.pdf": {"tipo": "DNI", "campos": {"nif": "12345678Z", "caducidad": "2030-02-01"}},
+    "otro.pdf": {"tipo": null}
+  }
+}
+```

@@ -103,7 +103,9 @@ def preparar_analisis(documento):
     """Descarta el análisis anterior, incluso si está en curso. Conserva las correcciones."""
     with transaction.atomic():
         consulta = Documento.objects.filter(pk=documento.pk)
-        consulta.update(estado=Documento.Estado.PENDIENTE, analisis=None, error="")
+        consulta.update(
+            estado=Documento.Estado.PENDIENTE, analisis=None, error="", recuperaciones=0
+        )
         # Con el tipo corregido no se vuelve a clasificar: se conserva lo que se detectó.
         consulta.filter(tipo_corregido=False).update(
             tipo=None,

@@ -14,9 +14,16 @@ from .models import (
 
 
 class TipoExpedienteForm(forms.ModelForm):
+    confirmar = forms.BooleanField(
+        label="Confirmo el borrado de las solicitudes ya vencidas", required=False
+    )
+
     class Meta:
         model = TipoExpediente
-        fields = ["codigo", "nombre", "descripcion", "prompt_informe", "activo"]
+        fields = [
+            "codigo", "nombre", "descripcion", "prompt_informe", "conservacion",
+            "conservacion_dias", "activo",
+        ]  # fmt: skip
         widgets = {
             "descripcion": forms.Textarea(attrs={"rows": 3}),
             "prompt_informe": forms.Textarea(attrs={"rows": 14}),
@@ -33,6 +40,24 @@ class TipoExpedienteForm(forms.ModelForm):
             f"Variables: {lista}. Si no usas ninguna de datos, se añade {{{{informacion}}}} al "
             "final. Vacío: se usa el texto de ejemplo."
         )
+
+    def clean(self):
+        from operacion.conservacion import dias_de, vencidas_de
+        from operacion.models import ConfigConservacion
+
+        datos = super().clean()
+        propio = datos.get("conservacion") == TipoExpediente.Conservacion.DIAS
+        if propio and not datos.get("conservacion_dias") and not self.errors:
+            self.add_error("conservacion_dias", "Indica los días del plazo propio.")
+        if not self.errors and self.instance.pk and "conservacion" in "".join(self.changed_data):
+            nuevo = TipoExpediente(
+                conservacion=datos["conservacion"], conservacion_dias=datos["conservacion_dias"]
+            )
+            dias = dias_de(nuevo, ConfigConservacion.actual())
+            total = vencidas_de(self.instance, dias).count()
+            if total and not datos["confirmar"]:
+                self.add_error("confirmar", f"Con este plazo se borrarían ya {total} solicitudes.")
+        return datos
 
     def clean_prompt_informe(self):
         prompt = self.cleaned_data["prompt_informe"]

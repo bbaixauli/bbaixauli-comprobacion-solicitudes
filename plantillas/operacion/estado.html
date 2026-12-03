@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block ancho %}ancho{% endblock %}
+{% block contenido %}
+<h1>Estado</h1>
+<h2>Procesos</h2>
+{% if not workers %}<p class="aviso error">No hay ningún proceso atendiendo las tareas.</p>{% endif %}
+<ul>{% for w in workers %}<li>Proceso {{ w.pk }}: última señal {{ w.last_heartbeat|date:"d/m/Y H:i:s" }}{% if w.last_heartbeat < limite_latido %} <strong class="errorlist">sin responder</strong>{% endif %}</li>{% endfor %}</ul>
+{% if interrumpidas %}<p class="aviso error">Tareas interrumpidas: {{ interrumpidas }}. Se recuperan solas en unos minutos.</p>{% endif %}
+<form method="post" action="{% url 'recuperar' %}">{% csrf_token %}<button>Recuperar ahora</button></form>
+<h2>Cola</h2>
+<div class="tabla"><table>
+  <thead><tr><th>Cola</th><th>En espera</th><th>En marcha</th></tr></thead>
+  <tbody>{% for c in colas %}<tr><td>{{ c.queue_name }}</td><td>{{ c.espera }}</td><td>{{ c.marcha }}</td></tr>{% empty %}<tr><td colspan="3">Sin tareas.</td></tr>{% endfor %}</tbody>
+</table></div>
+<h2>LLM, últimas 24 horas</h2>
+<p>Llamadas: {{ llm.total }} · con error: {{ llm.errores }} · tokens de entrada: {{ llm.entrada|default_if_none:0 }} · de salida: {{ llm.salida|default_if_none:0 }}{% if llm.media %} · duración media: {{ llm.media|floatformat:0 }} ms{% endif %}</p>
+<h2>Almacenamiento</h2>
+<p>{% if disco %}Ocupado: {{ disco.porcentaje }} % · libre: {{ disco.libre|filesizeformat }}{% if disco.porcentaje >= 90 %} <strong class="errorlist">queda poco espacio</strong>{% endif %}{% else %}No se puede consultar.{% endif %}</p>
+<p>Solicitudes que vencen en 30 días: <a href="{% url 'conservacion' %}">{{ vencen }}</a></p>
+<h2>Errores</h2>
+<div class="tabla"><table>
+  <thead><tr><th>Expediente</th><th>Elemento</th><th>Error</th></tr></thead>
+  <tbody>{% for e in errores %}<tr><td><a href="{% url 'detalle' e.numero %}">{{ e.numero }}</a></td><td>{{ e.tipo }} {{ e.pk }}</td><td>{{ e.error }}</td></tr>{% empty %}<tr><td colspan="3">Sin errores.</td></tr>{% endfor %}</tbody>
+</table></div>
+<h2>Tareas fallidas</h2>
+<ul>{% for j in fallidas %}<li>{{ j.pk }}: {{ j.task_name }} {{ j.args }}</li>{% empty %}<li>Ninguna.</li>{% endfor %}</ul>
+{% endblock %}
