@@ -256,3 +256,23 @@ def test_la_recarga_no_pierde_el_formulario(pagina, crear_fichero):
     assert pagina.evaluate("window.marca") == 1
     pagina.click("text=Añadir documentación")
     esperar(pagina, "window.marca === undefined")
+
+
+def test_separar_un_fichero(pagina, crear_fichero, datos):
+    from . import pdfs
+
+    datos.mkdir(exist_ok=True)
+    (datos / "a").write_bytes(pdfs.pdf(*[pdfs.textual] * 3))
+    f = crear_fichero(estado="procesado", num_paginas=3, formato="pdf")
+    d = Documento.objects.create(fichero=f, estado="analizado", varios_documentos=True)
+    pagina.goto(f"/documentos/{d.pk}/")
+    pagina.click("a:text-is('Separarlo')")
+    esperar(pagina, "[...document.images].every((i) => i.complete && i.naturalWidth > 100)")
+    if os.environ.get("CAPTURA"):
+        pagina.screenshot(path=os.environ["CAPTURA"], full_page=True)
+    pagina.check("[name=inicio][value='3']")
+    pagina.click("button:text-is('Guardar')")
+    pagina.wait_for_selector("text=Documentos en el fichero: 2")
+    assert list(f.documentos.values_list("pagina_inicio", "pagina_fin").order_by("pk")) == [
+        (1, 2), (3, 3)
+    ]  # fmt: skip

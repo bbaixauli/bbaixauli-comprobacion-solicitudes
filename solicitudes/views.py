@@ -1,3 +1,4 @@
+import re
 from contextlib import contextmanager
 from pathlib import PurePosixPath
 
@@ -12,7 +13,7 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 
 from operacion.conservacion import vence
 
-from . import formatos, informes, ocr
+from . import formatos, informes, ocr, separacion
 from .forms import AportarForm, FiltroForm, InformeForm, SubidaForm, TipoForm
 from .ingesta import ErrorIngesta, aportar, ingestar_zip, numero_expediente
 from .models import Documento, Fichero, Informe, Solicitud
@@ -207,6 +208,64 @@ def pagina(request, pk, numero):
 def _privado(respuesta):
     respuesta["Cache-Control"] = "private, no-store"
     return respuesta
+
+
+@require_http_methods(["GET", "POST"])
+def separar(request, pk):
+    fichero = _fichero(request, pk)
+    total = fichero.num_paginas or 0
+    if not fichero.documentos.exists():
+        raise Http404
+    confirmar = False
+    marcadas = separacion.inicios_actuales(fichero)
+    if request.method == "POST":
+        valores = request.POST.getlist("inicio")[:total]
+        marcadas = sorted({1, *(int(v) for v in valores if re.fullmatch("[0-9]{1,6}", v))})
+        try:
+            if _separar_documentos(request, fichero, marcadas):
+                return redirect("detalle", fichero.envio.solicitud.numero)
+        except separacion.NoSePuedeSeparar as e:
+            messages.error(request, str(e))
+            confirmar = True
+    return render(
+        request,
+        "solicitudes/separar.html",
+        {
+            "fichero": fichero,
+            "solicitud": fichero.envio.solicitud,
+            "paginas": range(1, total + 1),
+            "marcadas": marcadas,
+            "confirmar": confirmar,
+        },
+    )
+
+
+def _separar_documentos(request, fichero, inicios):
+    with transaction.atomic():
+        Fichero.objects.select_for_update().get(pk=fichero.pk)
+        documentos = fichero.documentos.select_for_update()
+        if any(d.en_curso for d in documentos):
+            messages.error(request, EN_CURSO)
+            return False
+        detectar = "detectar" in request.POST
+        if detectar:
+            inicios = [1]
+        nuevos = separacion.aplicar(
+            fichero, inicios, manual=not detectar, confirmar="confirmar" in request.POST
+        )
+        if detectar and not nuevos:
+            # Ya era un solo documento: se analiza de nuevo para detectarlo.
+            nuevos = list(fichero.documentos.all())
+            for d in nuevos:
+                preparar_analisis(d)
+        for d in nuevos:
+            analizar_documento.defer(documento_id=d.pk)
+    fichero.envio.solicitud.recalcular_estado()
+    if detectar:
+        messages.success(request, "Se volverá a detectar si contiene varios documentos")
+    else:
+        messages.success(request, f"Documentos en el fichero: {len(inicios)}")
+    return True
 
 
 # --- Documentos

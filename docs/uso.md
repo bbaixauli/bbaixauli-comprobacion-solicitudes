@@ -20,6 +20,7 @@ Abre un documento. A la izquierda está la página y a la derecha, sus datos; ca
 - **Datos**: lo extraído se conserva y la corrección se puede deshacer. Corregir un dato confirma el tipo.
 - **Resumen y respuesta**: los redacta el modelo. Revísalos.
 - **Reemplazado por otro documento**: deja de contar el antiguo, sin borrarlo.
+- **Separar documentos**: si un fichero contiene varios, la aplicación intenta separarlos. Para corregirlo, marca las páginas en las que empieza cada uno; solo se analizan de nuevo los que cambian. «Volver a detectar» deja la decisión a la aplicación.
 - **Analizar de nuevo** no pierde las correcciones.
 
 ### Informe

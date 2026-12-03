@@ -196,6 +196,8 @@ class Fichero(Recuperable):
     sha256 = models.CharField(max_length=64, blank=True)
     # Vacío si no se admite. Ver formatos.py.
     formato = models.CharField(max_length=5, blank=True)
+    # Un gestor ha decidido cómo se separa (o que no se separa): no se detecta de nuevo.
+    separacion_manual = models.BooleanField(default=False)
     duplicado_de = models.ForeignKey(
         "self", models.SET_NULL, null=True, blank=True, related_name="duplicados"
     )
@@ -338,7 +340,12 @@ class Documento(Recuperable):
                     pagina_fin__gte=F("pagina_inicio"),
                 ),
                 name="documento_rango_valido",
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["fichero", "pagina_inicio"],
+                name="documento_inicio_unico",
+                nulls_distinct=False,
+            ),
         ]
 
     def __str__(self):

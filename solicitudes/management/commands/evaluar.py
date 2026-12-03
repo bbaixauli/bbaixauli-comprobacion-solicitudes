@@ -5,6 +5,7 @@ import json
 import tempfile
 import zipfile
 from collections import defaultdict
+from functools import partial
 from pathlib import Path
 
 from django.conf import settings
@@ -12,7 +13,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from configuracion.llm import LLMNoDisponible
 from configuracion.models import ConfigLLM, LimitesSubida, TipoExpediente
-from solicitudes import analisis, ocr
+from solicitudes import analisis, ocr, separacion
 from solicitudes.ingesta import ErrorIngesta, numero_expediente, revisar_zip
 from solicitudes.vision import Vision
 
@@ -51,6 +52,7 @@ class Command(BaseCommand):
 
         tipos, campos = defaultdict(lambda: [0, 0]), defaultdict(lambda: [0, 0])
         inventados = errores = 0
+        separados = [0, 0]
         for nombre, documentos in etiquetas.items():
             for ruta, esperado in documentos.items():
                 try:
@@ -59,6 +61,10 @@ class Command(BaseCommand):
                     self.stderr.write(f"{nombre}/{ruta}: {e}")
                     errores += 1
                     r = None
+                if "inicios" in esperado:
+                    separados[1] += 1
+                    separados[0] += r is not None and (r.inicios or [1]) == esperado["inicios"]
+                    continue
                 obtenido = r and r.tipo and r.tipo.nombre
                 cuenta = tipos[esperado["tipo"] or "(otro)"]
                 cuenta[1] += 1
@@ -72,6 +78,8 @@ class Command(BaseCommand):
                     inventados += bool(v and v.literal and not v.cita_verificada)
         total_tipos = self.tabla("Tipos", tipos)
         total_campos = self.tabla("Campos", campos)
+        if separados[1]:
+            self.stdout.write(f"Separación: {separados[0]} de {separados[1]}")
         self.stdout.write(f"Valores sin respaldo en el documento: {inventados}")
         self.stdout.write(f"Documentos con error: {errores}")
         if total_tipos < opciones["minimo_tipos"] or total_campos < opciones["minimo_campos"]:
@@ -98,7 +106,10 @@ class Command(BaseCommand):
                     con_imagen, lambda n: ocr.imagen_llm(pdf, n, config.lado_imagen), config
                 )
             esperados = tipo.esperados.select_related("tipo_documento")
-            return analisis.analizar(paginas, esperados, config, vision=vision)
+            separar = None
+            if len(paginas) > 1:
+                separar = partial(separacion.detectar, paginas, config, lambda x: None, vision)
+            return analisis.analizar(paginas, esperados, config, vision=vision, separar=separar)
 
     def tabla(self, titulo, cuentas):
         bien = sum(c[0] for c in cuentas.values())

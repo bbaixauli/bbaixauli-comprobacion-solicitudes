@@ -16,6 +16,7 @@ MATRIZ = {
     "ficheros/<int:pk>/texto/": (302, 403, 200, 200),
     "ficheros/<int:pk>/reintentar/": (302, 403, 405, 405),
     # 404: el fichero de la prueba no existe en disco o no tiene páginas.
+    "ficheros/<int:pk>/separar/": (302, 403, 200, 200),
     "ficheros/<int:pk>/pdf/": (302, 403, 404, 404),
     "ficheros/<int:pk>/paginas/<int:numero>/": (302, 403, 404, 404),
     "solicitudes/<str:numero>/analizar/": (302, 403, 405, 405),

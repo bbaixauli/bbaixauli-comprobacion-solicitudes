@@ -1,6 +1,7 @@
 import logging
 import tempfile
 import uuid
+from functools import partial
 
 from django.db import transaction
 from django.utils import timezone
@@ -9,7 +10,7 @@ from procrastinate.contrib.django import app
 from configuracion import llm
 from configuracion.models import ConfigLLM, LimitesSubida
 
-from . import analisis, ingesta, ocr
+from . import analisis, ingesta, ocr, separacion
 from .models import Documento, Envio, Fichero, Informe, LlamadaLLM, Pagina, ValorExtraido
 from .vision import Vision
 
@@ -92,10 +93,10 @@ def _leer(fichero):
                 else:
                     pagina.origen = Pagina.Origen.MIXTO if nativo else Pagina.Origen.OCR
             pagina.save()
-    documento, _ = Documento.objects.get_or_create(
-        fichero=fichero, pagina_inicio=None, pagina_fin=None
-    )
-    preparar_analisis(documento)
+    if not fichero.documentos.exists():
+        Documento.objects.create(fichero=fichero)
+    for documento in fichero.documentos.all():
+        preparar_analisis(documento)
     if fallidas:
         raise ocr.ErrorLectura(f"No se han podido leer las páginas: {', '.join(fallidas)}")
 
@@ -135,7 +136,7 @@ def analizar_documento(documento_id):
         pk=documento_id
     )
     solicitud = documento.fichero.envio.solicitud
-    cambios, valores = {}, []
+    cambios, valores, inicios = {}, [], []
 
     def registrar(llamada):
         LlamadaLLM.objects.create(documento_id=documento_id, **vars(llamada))
@@ -151,25 +152,33 @@ def analizar_documento(documento_id):
             extraidos = _extraer_corregido(documento, paginas, config, registrar, vision)
         else:
             esperados = solicitud.tipo.esperados.select_related("tipo_documento")
-            r = analisis.analizar(paginas, esperados, config, registrar, vision)
-            extraidos = r.valores
+            separar = None
+            if separacion.se_puede_detectar(documento):
+                separar = partial(separacion.detectar, paginas, config, registrar, vision)
+            r = analisis.analizar(paginas, esperados, config, registrar, vision, separar)
+            extraidos, inicios = r.valores, r.inicios
             cambios |= {
                 "tipo": r.tipo,
                 "tipo_nombre": r.tipo.nombre if r.tipo else "",
                 "confianza": r.confianza,
                 "motivo": r.motivo,
                 "varios_documentos": r.varios_documentos,
+                "aviso": r.aviso,
             }
         valores = [ValorExtraido(documento=documento, **vars(v)) for v in extraidos]
         if vision:
-            cambios |= {"imagenes": len(vision.enviadas), "aviso": vision.aviso}
+            avisos = [a for a in (cambios.get("aviso"), vision.aviso) if a]
+            cambios |= {"imagenes": len(vision.enviadas), "aviso": ". ".join(avisos)}
     except llm.LLMNoDisponible as e:
         cambios = {"estado": E.ERROR, "error": str(e)}
     except Exception:
         log.exception("Error al analizar el documento %s", documento_id)
         cambios = {"estado": E.ERROR, "error": "Error interno al analizar el documento"}
     try:
-        _guardar(documento_id, token, cambios, valores)
+        if inicios:
+            _separar(documento, token, inicios)
+        else:
+            _guardar(documento_id, token, cambios, valores)
     except Exception:
         # Por ejemplo, si se ha borrado el tipo de documento entretanto.
         log.exception("Error al guardar el análisis del documento %s", documento_id)
@@ -236,6 +245,18 @@ def _vision(documento, config):
         lambda numero: ocr.imagen_llm(ruta, numero, config.lado_imagen),
         config,
     )
+
+
+def _separar(documento, token, inicios):
+    """Divide el fichero, salvo que entretanto se haya pedido otro análisis."""
+    with transaction.atomic():
+        Fichero.objects.select_for_update().get(pk=documento.fichero_id)
+        if not Documento.objects.filter(pk=documento.pk, analisis=token).exists():
+            return
+        nuevos = separacion.aplicar(documento.fichero, inicios, manual=False)
+    # Después de confirmar: ver extraer_envio.
+    for d in nuevos:
+        analizar_documento.defer(documento_id=d.pk)
 
 
 def _extraer_corregido(documento, paginas, config, registrar, vision):
