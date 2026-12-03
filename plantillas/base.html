@@ -18,6 +18,7 @@
     <a href="{% url 'config_llm' %}">LLM</a>
     <a href="{% url 'limites' %}">Límites</a>
     <a href="{% url 'config_ldap' %}">Active Directory</a>
+    <a href="{% url 'auditoria' %}">Auditoría</a>
     {% endif %}
   </nav>
   <form method="post" action="{% url 'salir' %}">{% csrf_token %}

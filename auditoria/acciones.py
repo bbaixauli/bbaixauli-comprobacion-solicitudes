@@ -1,0 +1,37 @@
+"""Qué se registra de cada URL. Toda URL debe estar aquí o en SIN_REGISTRO (hay una prueba)."""
+
+# nombre de URL -> (acción al consultar, acción al enviar). None: no se registra.
+ACCIONES = {
+    "detalle": ("ver solicitud", None),
+    "texto": ("ver texto", None),
+    "pdf": ("descargar original", None),
+    "pagina": ("ver página", None),
+    "revisar": ("ver documento", None),
+    "informe": ("ver informe", "editar informe"),
+    "reintentar": (None, "reprocesar fichero"),
+    "analizar": (None, "analizar documento"),
+    "analizar_todo": (None, "analizar solicitud"),
+    "corregir_tipo": (None, "corregir tipo"),
+    "corregir_campos": (None, "corregir datos"),
+    "reemplazar": (None, "reemplazar documento"),
+    "generar": (None, "generar informe"),
+    "reintentar_informe": (None, "reintentar informe"),
+    "expediente_nuevo": (None, "crear tipo de expediente"),
+    "expediente": (None, "editar tipo de expediente"),
+    "expediente_clonar": (None, "clonar tipo de expediente"),
+    "expediente_borrar": (None, "borrar tipo de expediente"),
+    "documento_nuevo": (None, "crear tipo de documento"),
+    "documento": (None, "editar tipo de documento"),
+    "documento_borrar": (None, "borrar tipo de documento"),
+    "config_llm": (None, "configurar LLM"),
+    "limites": (None, "configurar límites"),
+    "config_ldap": (None, "configurar directorio"),
+    "auditoria": ("consultar auditoría", None),
+}
+# Listados y formularios vacíos, o lo que se registra en otro sitio: el acceso, con señales, y
+# las aportaciones, en la ingesta (valen también para la entrada automática).
+SIN_REGISTRO = {
+    "inicio", "subir", "aportar", "entrar", "salir", "salud", "expedientes", "documentos",
+}  # fmt: skip
+# Consultas repetidas en poco tiempo (recargas, páginas de un visor) se registran una vez.
+REPETICION_MINUTOS = 10

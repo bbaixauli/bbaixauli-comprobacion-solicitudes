@@ -14,6 +14,7 @@ from django.core.files.temp import NamedTemporaryFile
 from django.db import transaction
 from django.db.models import Max
 
+from auditoria.registro import registrar
 from configuracion.models import LimitesSubida, TipoExpediente
 
 from . import formatos
@@ -138,6 +139,13 @@ def ingestar_zip(archivo, nombre, usuario, sustituye=False, numero=None):
             envio.save()
             solicitud.estado = Solicitud.Estado.PROCESANDO
             solicitud.save(update_fields=["estado"])
+            registrar(
+                "aportar documentación",
+                usuario,
+                expediente=numero,
+                objeto=f"aportacion/{envio.version}",
+                detalle="sustituye" if sustituye else "añade",
+            )
             extraer_envio.defer(envio_id=envio.pk)
     except BaseException:
         if envio.archivo:

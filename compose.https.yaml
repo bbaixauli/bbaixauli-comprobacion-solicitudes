@@ -1,0 +1,46 @@
+# Entorno de pruebas con HTTPS, como producción. Primero: desplegar/generar_env.sh
+#   docker compose -f compose.yaml -f compose.https.yaml up --build
+# https://localhost:8443. El certificado lo firma una CA propia de Caddy (ver docs/instalacion.md).
+x-seguro: &seguro
+  DEBUG: "0"
+  SECRET_KEY: ${SECRET_KEY:?Ejecuta antes desplegar/generar_env.sh}
+  CLAVE_MAESTRA: ${CLAVE_MAESTRA:?Ejecuta antes desplegar/generar_env.sh}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Ejecuta antes desplegar/generar_env.sh}
+  ALLOWED_HOSTS: ${NOMBRE_HTTPS:-localhost}
+  CSRF_TRUSTED_ORIGINS: https://${NOMBRE_HTTPS:-localhost}:${PUERTO_HTTPS:-8443}
+  PROXY_HTTPS: "1"
+  NUM_PROXIES: "1"
+  # En pruebas no: afectaría a todo lo que haya en ese nombre, por ejemplo localhost.
+  HSTS_SEGUNDOS: "0"
+
+services:
+  db:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Ejecuta antes desplegar/generar_env.sh}
+  migrar:
+    environment: *seguro
+  web:
+    environment: *seguro
+    # Solo se llega a través del proxy.
+    ports: !reset []
+  worker:
+    environment: *seguro
+  worker-llm:
+    environment: *seguro
+  proxy:
+    image: caddy:2
+    environment:
+      NOMBRE: ${NOMBRE_HTTPS:-localhost}
+      PUERTO: ${PUERTO_HTTPS:-8443}
+    ports:
+      - "127.0.0.1:${PUERTO_HTTPS:-8443}:8443"
+      - "127.0.0.1:${PUERTO_HTTP:-8080}:8080"
+    volumes:
+      - ./desplegar/Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - caddy:/data
+    depends_on:
+      web: {condition: service_healthy}
+    restart: unless-stopped
+
+volumes:
+  caddy:

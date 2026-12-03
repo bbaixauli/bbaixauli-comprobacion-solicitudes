@@ -30,6 +30,18 @@ class Usuario(AbstractUser):
         return self.is_active and self.rol == self.Rol.ADMIN
 
 
+class IntentoAcceso(models.Model):
+    clave = models.CharField(max_length=64)
+    fecha = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "intento de acceso"
+        indexes = [models.Index(fields=["clave", "fecha"])]
+
+    def __str__(self):
+        return str(self.fecha)
+
+
 class ConfigLDAP(ModeloConSecreto):
     """Configuración única (pk=1) de Active Directory."""
 

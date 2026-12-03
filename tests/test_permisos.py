@@ -40,6 +40,7 @@ MATRIZ = {
     "admin/documentos/nuevo/": (302, 403, 403, 200),
     "admin/documentos/<int:pk>/": (302, 403, 403, 200),
     "admin/documentos/<int:pk>/borrar/": (302, 403, 403, 200),
+    "admin/auditoria/": (302, 403, 403, 200),
     "admin/llm/": (302, 403, 403, 200),
     "admin/limites/": (302, 403, 403, 200),
     "salud/": (200, 200, 200, 200),
