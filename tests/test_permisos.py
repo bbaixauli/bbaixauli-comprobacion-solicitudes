@@ -19,6 +19,8 @@ MATRIZ = {
     "ficheros/<int:pk>/pdf/": (302, 403, 404, 404),
     "ficheros/<int:pk>/paginas/<int:numero>/": (302, 403, 404, 404),
     "solicitudes/<str:numero>/analizar/": (302, 403, 405, 405),
+    "solicitudes/<str:numero>/aportar/": (302, 403, 405, 405),
+    "documentos/<int:pk>/reemplazar/": (302, 403, 405, 405),
     "solicitudes/<str:numero>/informes/": (302, 403, 405, 405),
     "informes/<int:pk>/": (302, 403, 200, 200),
     "informes/<int:pk>/reintentar/": (302, 403, 405, 405),

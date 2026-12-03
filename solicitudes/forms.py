@@ -17,7 +17,31 @@ class CampoVariosFicheros(forms.FileField):
         return [super(CampoVariosFicheros, self).clean(f, initial) for f in ficheros]
 
 
-class SubidaForm(forms.Form):
+class ModoMixin(forms.Form):
+    ANADIR, SUSTITUIR = "anadir", "sustituir"
+    modo = forms.ChoiceField(
+        label="Si la solicitud ya tiene documentación",
+        choices=[(ANADIR, "Añadir a la que hay"), (SUSTITUIR, "Sustituirla")],
+        initial=ANADIR,
+        required=False,
+        widget=forms.RadioSelect,
+    )
+
+    def clean_modo(self):
+        return self.cleaned_data["modo"] or self.ANADIR
+
+
+class AportarForm(ModoMixin):
+    ficheros = CampoVariosFicheros(
+        label="Ficheros PDF o ZIP",
+        allow_empty_file=True,  # el mensaje indica cuál
+        widget=VariosFicheros(attrs={"accept": ".zip,.pdf", "multiple": True}),
+    )
+    field_order = ["ficheros", "modo"]
+
+
+class SubidaForm(ModoMixin):
+    field_order = ["ficheros", "modo"]
     ficheros = CampoVariosFicheros(
         label="Ficheros ZIP",
         allow_empty_file=True,  # la ingesta da un mensaje por fichero

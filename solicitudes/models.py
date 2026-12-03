@@ -88,25 +88,39 @@ class Solicitud(models.Model):
     def envio_actual(self):
         return self.envios.first()
 
+    def vigentes(self, hasta=None):
+        """Envíos que cuentan: desde la última sustitución, sin los fallidos.
+
+        Con `hasta`, los que contaban al recibir esa versión.
+        """
+        envios = [
+            e
+            for e in self.envios.order_by("version")
+            if e.estado != Envio.Estado.ERROR and (hasta is None or e.version <= hasta)
+        ]
+        inicio = max((n for n, e in enumerate(envios) if e.sustituye), default=0)
+        return envios[inicio:]
+
     def recalcular_estado(self):
-        """Estado según el último envío; los anteriores no influyen."""
+        """Estado según los envíos vigentes; los sustituidos y los fallidos no influyen."""
         with transaction.atomic():
             solicitud = Solicitud.objects.select_for_update().get(pk=self.pk)
-            envio = solicitud.envio_actual
-            if envio is None:
+            vigentes = solicitud.vigentes()
+            if not vigentes and solicitud.envio_actual is None:
                 return
-            en_curso = [Fichero.Estado.PENDIENTE, Fichero.Estado.PROCESANDO]
-            if envio.estado == Envio.Estado.ERROR:
+            F, D = Fichero.Estado, Documento.Estado
+            en_curso = (
+                any(e.estado == Envio.Estado.PENDIENTE for e in vigentes)
+                or Fichero.objects.filter(
+                    envio__in=vigentes, estado__in=[F.PENDIENTE, F.PROCESANDO]
+                ).exists()
+                or Documento.objects.filter(
+                    fichero__envio__in=vigentes, estado__in=[D.PENDIENTE, D.ANALIZANDO]
+                ).exists()
+            )
+            if not vigentes:
                 solicitud.estado = self.Estado.ERROR
-            elif (
-                envio.estado == Envio.Estado.PENDIENTE
-                or envio.ficheros.filter(estado__in=en_curso).exists()
-            ):
-                solicitud.estado = self.Estado.PROCESANDO
-            elif Documento.objects.filter(
-                fichero__envio=envio,
-                estado__in=[Documento.Estado.PENDIENTE, Documento.Estado.ANALIZANDO],
-            ).exists():
+            elif en_curso:
                 solicitud.estado = self.Estado.PROCESANDO
             else:
                 # Los ficheros con error se muestran, pero no impiden revisar el resto.
@@ -116,7 +130,7 @@ class Solicitud(models.Model):
 
 
 class Envio(models.Model):
-    """Cada ZIP recibido. Una nueva subida crea otra versión."""
+    """Cada aportación recibida, como ZIP. Añade a las anteriores o las sustituye."""
 
     class Estado(models.TextChoices):
         PENDIENTE = "pendiente", "Pendiente"
@@ -125,6 +139,7 @@ class Envio(models.Model):
 
     solicitud = models.ForeignKey(Solicitud, models.CASCADE, related_name="envios")
     version = models.PositiveIntegerField()
+    sustituye = models.BooleanField("sustituye a las anteriores", default=False)
     nombre_original = models.CharField(max_length=255)
     archivo = models.FileField(upload_to=ruta_envio)
     sha256 = models.CharField(max_length=64)
@@ -156,6 +171,7 @@ class Fichero(models.Model):
         PROCESANDO = "procesando", "Procesando"
         PROCESADO = "procesado", "Procesado"
         NO_PROCESADO = "no_procesado", "No procesado"
+        DUPLICADO = "duplicado", "Ya aportado"
         ERROR = "error", "Error"
 
     envio = models.ForeignKey(Envio, models.CASCADE, related_name="ficheros")
@@ -163,6 +179,9 @@ class Fichero(models.Model):
     # Vacíos si el fichero estaba dañado dentro del ZIP.
     archivo = models.FileField(upload_to=ruta_fichero, blank=True)
     sha256 = models.CharField(max_length=64, blank=True)
+    duplicado_de = models.ForeignKey(
+        "self", models.SET_NULL, null=True, blank=True, related_name="duplicados"
+    )
     num_paginas = models.PositiveIntegerField("páginas", null=True, blank=True)
     estado = models.CharField(max_length=12, choices=Estado, default=Estado.PENDIENTE)
     error = models.TextField(blank=True)
@@ -262,6 +281,14 @@ class Documento(models.Model):
         settings.AUTH_USER_MODEL, models.PROTECT, null=True, blank=True, related_name="+"
     )
     corregido = models.DateTimeField(null=True, blank=True)
+    # Otro documento de la solicitud que ocupa su lugar. No se borra y se puede deshacer.
+    reemplazado_por = models.ForeignKey(
+        "self", models.SET_NULL, null=True, blank=True, related_name="reemplaza_a"
+    )
+    reemplazado_usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    reemplazado = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["fichero", "pagina_inicio"]

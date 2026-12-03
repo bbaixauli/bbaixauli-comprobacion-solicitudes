@@ -92,7 +92,7 @@ def test_subir_procesar_y_ver_texto(pagina, tmp_path, datos):
     pagina.click("text=Subir ZIP")
     pagina.set_input_files("[name=ficheros]", ruta)
     pagina.click("button:text-is('Subir')")
-    pagina.wait_for_selector("text=recibido (versión 1)")
+    pagina.wait_for_selector("text=recibido (aportación 1)")
 
     def trabajar():  # en otro hilo: Playwright ya ocupa el bucle asíncrono de este
         with app.replace_connector(app.connector.get_worker_connector()) as worker:
@@ -165,7 +165,7 @@ def test_subir_revisar_y_corregir(pagina, tmp_path, datos):
     pagina.click("text=Subir ZIP")
     pagina.set_input_files("[name=ficheros]", ruta)
     pagina.click("button:text-is('Subir')")
-    pagina.wait_for_selector("text=recibido (versión 1)")
+    pagina.wait_for_selector("text=recibido (aportación 1)")
     esperar_worker()
     pagina.click("a:text-is('2026-001234-000001')")
     pagina.wait_for_selector("text=Falta documentación obligatoria")
@@ -231,3 +231,14 @@ def test_visor_con_pagina_ilegible(pagina, crear_fichero):
     d = Documento.objects.create(fichero=f, estado="analizado")
     pagina.goto(f"/documentos/{d.pk}/")
     pagina.wait_for_selector("text=No se puede mostrar la página")
+
+
+def test_la_recarga_no_pierde_el_formulario(pagina, crear_fichero):
+    crear_fichero(estado="pendiente").envio.solicitud.recalcular_estado()
+    pagina.goto("/solicitudes/2026-001234-000001/")
+    pagina.evaluate("window.marca = 1")
+    pagina.click("text=Añadir documentación")
+    pagina.wait_for_timeout(11000)
+    assert pagina.evaluate("window.marca") == 1
+    pagina.click("text=Añadir documentación")
+    pagina.wait_for_function("window.marca === undefined", timeout=12000)

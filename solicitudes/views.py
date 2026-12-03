@@ -11,11 +11,19 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from . import informes, ocr
-from .forms import FiltroForm, InformeForm, SubidaForm, TipoForm
-from .ingesta import ErrorIngesta, ingestar_zip
+from .forms import AportarForm, FiltroForm, InformeForm, SubidaForm, TipoForm
+from .ingesta import ErrorIngesta, aportar, ingestar_zip, numero_expediente
 from .models import Documento, Fichero, Informe, Solicitud
+from .revision import (
+    candidatos,
+    datos,
+    deshacer_reemplazo,
+    fijar_tipo,
+    quitar_tipo,
+    reemplazar,
+    revisar,
+)
 from .revision import corregir_campos as guardar_campos
-from .revision import datos, fijar_tipo, quitar_tipo, revisar
 from .tasks import analizar_documento, generar_informe, preparar_analisis, procesar_fichero
 
 
@@ -50,14 +58,20 @@ def subir(request):
         for nombre in grandes:
             messages.error(request, f"{nombre}: supera el tamaño máximo permitido")
         if form.is_valid():
+            sustituir = form.cleaned_data["modo"] == SubidaForm.SUSTITUIR
+            sustituidas = set()
             for fichero in form.cleaned_data["ficheros"]:
                 try:
-                    envio = ingestar_zip(fichero, fichero.name, request.user)
+                    numero = numero_expediente(fichero.name)
+                    # Varios ZIP del mismo expediente a la vez: el segundo se suma al primero.
+                    sustituye = sustituir and numero not in sustituidas
+                    envio = ingestar_zip(fichero, fichero.name, request.user, sustituye)
+                    sustituidas.add(numero)
                 except ErrorIngesta as e:
                     messages.error(request, f"{fichero.name}: {e}")
                 else:
                     messages.success(
-                        request, f"{envio.solicitud.numero}: recibido (versión {envio.version})"
+                        request, f"{envio.solicitud.numero}: recibido (aportación {envio.version})"
                     )
             return redirect("inicio")
         if grandes:
@@ -76,8 +90,14 @@ def detalle(request, numero):
         envio = get_object_or_404(envios, version=int(version))
     else:
         envio = envios.first()
+    revision = revisar(envio) if envio else None
     ficheros = (
-        envio.ficheros.annotate(leidas=Count("paginas")).order_by("ruta_original") if envio else []
+        Fichero.objects.filter(envio__in=revision.envios)
+        .select_related("envio", "duplicado_de__envio")
+        .annotate(leidas=Count("paginas"))
+        .order_by("ruta_original", "envio__version")
+        if envio
+        else []
     )
     return render(
         request,
@@ -87,11 +107,33 @@ def detalle(request, numero):
             "envios": envios,
             "envio": envio,
             "ficheros": ficheros,
-            "revision": revisar(envio) if envio else None,
+            "revision": revision,
+            "form": AportarForm(),
             "informes": solicitud.informes.select_related("usuario"),
             "es_actual": envio is not None and envio == envios.first(),
         },
     )
+
+
+@require_POST
+def aportar_documentos(request, numero):
+    solicitud = get_object_or_404(Solicitud.objects.visibles_para(request.user), numero=numero)
+    form = AportarForm(request.POST, request.FILES)
+    grandes = getattr(request, "ficheros_grandes", [])
+    if grandes:
+        # Todo o nada: no se guarda una aportación incompleta.
+        for nombre in grandes:
+            messages.error(request, f"{nombre}: supera el tamaño máximo permitido")
+    elif not form.is_valid():
+        messages.error(request, "Elige al menos un fichero")
+    else:
+        sustituye = form.cleaned_data["modo"] == AportarForm.SUSTITUIR
+        try:
+            aportar(solicitud, form.cleaned_data["ficheros"], request.user, sustituye)
+            messages.success(request, "Documentación recibida")
+        except ErrorIngesta as e:
+            messages.error(request, str(e))
+    return redirect("detalle", numero)
 
 
 def _fichero(request, pk):
@@ -169,7 +211,12 @@ def _documento(request, pk):
     visibles = Solicitud.objects.visibles_para(request.user)
     return get_object_or_404(
         Documento.objects.select_related(
-            "fichero__envio__solicitud__tipo", "tipo", "tipo_manual", "corregido_por"
+            "fichero__envio__solicitud__tipo",
+            "tipo",
+            "tipo_manual",
+            "corregido_por",
+            "reemplazado_por__fichero",
+            "reemplazado_usuario",
         ),
         pk=pk,
         fichero__envio__solicitud__in=visibles,
@@ -208,6 +255,7 @@ def documento(request, pk):
             "form": form,
             "paginas": range(primera, ultima + 1),
             "version": d.analisis or "",
+            "candidatos": candidatos(d),
         },
     )
 
@@ -238,6 +286,23 @@ def corregir_tipo(request, pk):
             else:
                 messages.success(request, "Tipo confirmado")
     solicitud.recalcular_estado()
+    return redirect("revisar", pk)
+
+
+@require_POST
+def reemplazar_documento(request, pk):
+    d = _documento(request, pk)
+    if "deshacer" in request.POST:
+        deshacer_reemplazo(d)
+        messages.success(request, "El documento vuelve a tenerse en cuenta")
+    else:
+        valor = request.POST.get("por", "")
+        valido = valor.isascii() and valor.isdigit() and len(valor) < 19
+        otro = Documento.objects.filter(pk=valor).first() if valido else None
+        if reemplazar(d, otro, request.user):
+            messages.success(request, "Documento marcado como reemplazado")
+        else:
+            messages.error(request, "Elige otro documento vigente de la solicitud")
     return redirect("revisar", pk)
 
 
@@ -286,7 +351,7 @@ def analizar(request, pk):
 def analizar_todo(request, numero):
     solicitud = get_object_or_404(Solicitud.objects.visibles_para(request.user), numero=numero)
     cuantos = 0
-    for d in Documento.objects.filter(fichero__envio=solicitud.envio_actual):
+    for d in Documento.objects.filter(fichero__envio__in=solicitud.vigentes()):
         with _bloqueado(d) as actual:
             if actual:
                 _reanalizar(actual)
