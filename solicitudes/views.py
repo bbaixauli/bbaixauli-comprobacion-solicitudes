@@ -355,7 +355,9 @@ def informe(request, pk):
             "informe": i,
             "form": form,
             "desactualizado": informes.desactualizado(i),
-            "no_mencionados": informes.no_mencionados(i) if i.texto else [],
+            "sin_respaldo": informes.datos_sin_respaldo(i),
+            "tabla": informes.tabla(i.datos),
+            "tabla_texto": informes.tabla_texto(i.datos),
             "otros": i.solicitud.informes.all(),
         },
     )

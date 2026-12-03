@@ -286,23 +286,102 @@ def test_aviso_si_llega_otro_envio(redactor, solicitud, gestor):
     assert "han cambiado" in pagina(gestor, i)
 
 
-@pytest.mark.parametrize(
-    ("texto", "avisa"),
-    [("Falta el PADRON  Municipal", False), ("Está todo correcto", True)],
-)
-def test_aviso_si_no_menciona_lo_que_falta(redactor, solicitud, gestor, texto, avisa):
-    redactor.responder = lambda cuerpo: texto
-    r = pagina(gestor, generar(gestor))
-    assert ("no menciona documentación obligatoria" in r) is avisa
-    assert "Fotografía. Revísalo" not in r
+def test_aviso_de_datos_inventados_tambien_al_editar(redactor, solicitud, gestor):
+    redactor.responder = lambda cuerpo: "NIF 12.345.678-Z y 00000000T, por 45.000 €"
+    i = generar(gestor)
+    r = pagina(gestor, i)
+    assert "<li>NIF 00000000T</li>" in r and "<li>importe 45.000 €</li>" in r
+    assert "12.345.678-Z</li>" not in r
+    editar(gestor, i, "NIF 12345678z del expediente 2026-001234-000001")
+    assert "no figuran en la información" not in pagina(gestor, i)
+    editar(gestor, i, "Expediente 2026-001234-000002", edicion=1)
+    assert "expediente 2026-001234-000002" in pagina(gestor, i)
+
+
+# --- Tabla fija
+
+
+def documentos_de_prueba(solicitud, gestor_usuario):
+    """Segundo DNI, padrón indicado por un gestor, uno sin tipo y un fichero ilegible."""
+    envio = solicitud.envio_actual
+    dni_, padron, _ = (e.tipo_documento for e in solicitud.tipo.esperados.all())
+    for nombre, tipo, confianza in (
+        ("dni2.pdf", dni_, "baja"), ("padron.pdf", None, ""), ("raro.pdf", None, ""),
+    ):  # fmt: skip
+        f = Fichero.objects.create(
+            envio=envio, ruta_original=nombre, archivo="a", sha256="a" * 64, estado="procesado"
+        )
+        d = Documento.objects.create(
+            fichero=f, estado="analizado", tipo=tipo, tipo_nombre=tipo.nombre if tipo else "",
+            confianza=confianza,
+        )  # fmt: skip
+        if nombre == "padron.pdf":
+            fijar_tipo(d, padron, gestor_usuario)
+    Fichero.objects.create(
+        envio=envio, ruta_original="roto.pdf", archivo="a", sha256="a" * 64, estado="error",
+        error="Está dañado",
+    )  # fmt: skip
+
+
+TABLA = """DOCUMENTACIÓN DEL EXPEDIENTE 2026-001234-000001
+
+Documento        | Obligatorio | Aportado
+-----------------|-------------|---------------------
+DNI              | Sí          | a.pdf (detectado, confianza alta)
+                 |             | dni2.pdf (detectado, confianza baja)
+Padrón municipal | Sí          | padron.pdf (indicado por un gestor)
+Fotografía       | No          | No aportado
+
+Documentos sin tipo reconocido:
+- raro.pdf
+
+Sin analizar:
+- roto.pdf: Está dañado"""
+
+
+def test_tabla(redactor, solicitud, gestor, crear_usuario):
+    documentos_de_prueba(solicitud, crear_usuario("x", "gestor"))
+    i = generar(gestor)
+    assert informes.tabla_texto(i.datos) == TABLA
+    r = pagina(gestor, i)
+    for texto in (
+        "dni2.pdf <small>(detectado, confianza baja)", "padron.pdf <small>(indicado por un gestor)",
+        "<li>raro.pdf</li>", "<li>roto.pdf: Está dañado</li>", "No aportado",
+    ):  # fmt: skip
+        assert texto in r
+
+
+def test_tabla_marca_lo_que_falta(redactor, solicitud, gestor):
+    i = generar(gestor)
+    assert "Padrón municipal | Sí          | FALTA" in informes.tabla_texto(i.datos)
+    r = pagina(gestor, i)
+    assert r.count(">Falta</strong>") == 1 and "Documentos sin tipo" not in r
+
+
+def test_la_tabla_no_cambia(redactor, solicitud, gestor, crear_usuario):
+    i = generar(gestor)
+    antes = informes.tabla_texto(i.datos)
+    editar(gestor, i, "No falta nada")
+    documentos_de_prueba(solicitud, crear_usuario("x", "gestor"))
+    DocumentoEsperado.objects.all().delete()
+    i.refresh_from_db()
+    assert informes.tabla_texto(i.datos) == antes
+    assert ">Falta</strong>" in pagina(gestor, i)
+
+
+def test_tabla_sin_documentos_esperados(redactor, solicitud, gestor):
+    DocumentoEsperado.objects.all().delete()
+    assert "Sin documentos esperados" in pagina(gestor, generar(gestor))
 
 
 def test_se_muestra_escapado(redactor, solicitud, gestor):
     malo = "</textarea></pre><script>alert(1)</script>"
     redactor.responder = lambda cuerpo: malo
     ValorExtraido.objects.update(valor=malo)
+    Fichero.objects.update(ruta_original=malo)
+    TipoDocumento.objects.filter(nombre="DNI").update(nombre=malo)
     i = generar(gestor)
-    editar(gestor, i, malo + "2")
+    editar(gestor, i, malo + "2 00000000T")
     r = pagina(gestor, i)
     assert "<script>alert" not in r and "&lt;script&gt;alert" in r
 

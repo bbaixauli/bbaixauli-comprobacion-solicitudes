@@ -2,6 +2,7 @@ import pytest
 from django.urls import get_resolver
 
 from configuracion.models import TipoDocumento, TipoExpediente
+from solicitudes import informes
 from solicitudes.models import Documento, Informe
 
 pytestmark = pytest.mark.django_db
@@ -77,7 +78,7 @@ def test_matriz(client, crear_usuario, crear_fichero, ruta, indice, rol):
             envio=fichero.envio,
             version=1,
             usuario=fichero.envio.usuario,
-            datos={"esperados": []},
+            datos=informes.instantanea(fichero.envio),
         ).pk,
         "documentos/": Documento.objects.create(fichero=fichero).pk,
         "admin/expedientes/": TipoExpediente.objects.create(codigo="000001", nombre="x").pk,
