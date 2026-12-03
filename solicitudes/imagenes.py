@@ -81,6 +81,12 @@ def para_visor(ruta, formato, numero, destino):
     im.save(destino)
 
 
+def para_llm(ruta, formato, numero, destino, lado):
+    im = cargar(ruta, formato, numero)
+    im.thumbnail((lado, lado))
+    im.save(destino, "JPEG", quality=85)
+
+
 def girar(origen, grados, destino):
     with Image.open(origen, formats=["PNG"]) as im:
         im.rotate(grados, expand=True).save(destino)

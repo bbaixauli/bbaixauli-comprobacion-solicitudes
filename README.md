@@ -65,4 +65,4 @@ navegador ── proxy HTTPS ── web (Django) ── PostgreSQL ── worker
 
 ## Datos personales
 
-La aplicación trata documentación personal. **No subas expedientes al repositorio**: los ZIP y PDF están excluidos, pero las imágenes no. El texto de los documentos se envía al servidor LLM configurado.
+La aplicación trata documentación personal. **No subas expedientes al repositorio**: los ZIP y PDF están excluidos, pero las imágenes no. El texto de los documentos se envía al servidor LLM configurado; si se activa la visión, también imágenes de sus páginas.

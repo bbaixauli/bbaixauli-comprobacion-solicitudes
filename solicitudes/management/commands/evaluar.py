@@ -14,6 +14,7 @@ from configuracion.llm import LLMNoDisponible
 from configuracion.models import ConfigLLM, LimitesSubida, TipoExpediente
 from solicitudes import analisis, ocr
 from solicitudes.ingesta import ErrorIngesta, numero_expediente, revisar_zip
+from solicitudes.vision import Vision
 
 
 class Command(BaseCommand):
@@ -29,6 +30,12 @@ class Command(BaseCommand):
         parser.add_argument("--minimo-tipos", type=float, default=0, help="Porcentaje exigido")
         parser.add_argument("--minimo-campos", type=float, default=0, help="Porcentaje exigido")
 
+        parser.add_argument(
+            "--vision",
+            choices=ConfigLLM.Vision.values,
+            help="Usa este modo en lugar del configurado, para comparar",
+        )
+
     def handle(self, carpeta, **opciones):
         carpeta = carpeta.resolve()
         if carpeta.is_relative_to(Path(settings.BASE_DIR).resolve()):
@@ -36,6 +43,7 @@ class Command(BaseCommand):
         config = ConfigLLM.actual()
         if config is None:
             raise CommandError("El LLM no está configurado")
+        config.vision = opciones["vision"] or config.vision
         try:
             etiquetas = json.loads((carpeta / "etiquetas.json").read_text())
         except (OSError, ValueError) as e:
@@ -78,11 +86,19 @@ class Command(BaseCommand):
         with tempfile.TemporaryDirectory() as carpeta, zipfile.ZipFile(contenido) as z:
             pdf = Path(carpeta) / "documento.pdf"
             pdf.write_bytes(z.read(entradas[ruta]))
-            paginas = []
+            paginas, con_imagen = [], []
             for n in range(1, ocr.numero_paginas(pdf) + 1):
                 textos = ocr.leer_pagina(pdf, n, carpeta)
+                if config.vision == ConfigLLM.Vision.SIEMPRE or textos[1] is not None:
+                    con_imagen.append(n)
                 paginas.append((n, "\n\n".join(t for t in textos if t)))
-        return analisis.analizar(paginas, tipo.esperados.select_related("tipo_documento"), config)
+            vision = None
+            if config.vision != ConfigLLM.Vision.NUNCA:
+                vision = Vision(
+                    con_imagen, lambda n: ocr.imagen_llm(pdf, n, config.lado_imagen), config
+                )
+            esperados = tipo.esperados.select_related("tipo_documento")
+            return analisis.analizar(paginas, esperados, config, vision=vision)
 
     def tabla(self, titulo, cuentas):
         bien = sum(c[0] for c in cuentas.values())

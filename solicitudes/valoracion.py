@@ -2,9 +2,9 @@
 
 from pydantic import BaseModel, Field
 
-from configuracion.llm import LLMNoDisponible, RespuestaInvalida, completar
+from configuracion.llm import LLMNoDisponible, RespuestaInvalida
 
-from .analisis import MAX_CITA, Valor, _localizar, _mensajes, _validar, bloques
+from .analisis import MAX_CITA, SinTexto, Valor, _legibles, _localizar, _validar, bloques, pedir
 from .contraste import sin_respaldo
 from .validadores import compactar, parrafo
 
@@ -78,15 +78,15 @@ def _limpio(texto, maximo=MAX_TEXTO):
     return parrafo((texto or "").replace("\0", ""))[:maximo]
 
 
-def _pedir_texto(instrucciones, paginas, config, registrar, operacion):
+def _pedir_texto(instrucciones, paginas, config, registrar, operacion, vision=None):
     def validar(datos):
         texto = _limpio(_validar(Texto, datos).texto)
         if not texto:
             raise RespuestaInvalida("El modelo ha devuelto un texto vacío")
         return texto
 
-    return completar(
-        config, operacion, _mensajes(instrucciones, paginas), ESQUEMA_TEXTO, validar, registrar
+    return pedir(
+        config, operacion, instrucciones, paginas, ESQUEMA_TEXTO, validar, registrar, vision
     )
 
 
@@ -102,17 +102,21 @@ def _combinar(textos, tipo, objetivo, config, registrar, operacion):
     return textos[0]
 
 
-def resumir(paginas, tipo, config, registrar):
+def resumir(paginas, tipo, config, registrar, vision=None):
     instrucciones = RESUMIR.format(tipo=tipo.nombre, descripcion=tipo.descripcion)
-    textos = [
-        _pedir_texto(instrucciones, b, config, registrar, "resumir")
-        for b in bloques(paginas, config.max_caracteres)
-    ]
+    textos = []
+    for b in bloques(paginas, config.max_caracteres, vision):
+        try:
+            textos.append(_pedir_texto(instrucciones, b, config, registrar, "resumir", vision))
+        except SinTexto:
+            continue
+    if not textos:
+        raise SinTexto()
     texto = _combinar(textos, tipo, "Resume el documento completo.", config, registrar, "resumir")
     return Valor(RESUMEN, "Resumen", "resumen", 1000, literal=texto, valor=texto, valido=True)
 
 
-def responder(paginas, tipo, config, registrar):
+def responder(paginas, tipo, config, registrar, vision=None):
     v = Valor(RESPUESTA, tipo.pregunta, "respuesta", 1001)
     instrucciones = PREGUNTAR.format(
         tipo=tipo.nombre, descripcion=tipo.descripcion, pregunta=tipo.pregunta, citas=MAX_CITAS
@@ -121,11 +125,14 @@ def responder(paginas, tipo, config, registrar):
     for numero, texto in paginas:
         compactos[numero] = compactos.get(numero, "") + compactar(texto)
     textos, citas = [], []
-    for bloque in bloques(paginas, config.max_caracteres):
-        r = completar(
-            config, "responder", _mensajes(instrucciones, bloque), ESQUEMA_RESPUESTA,
-            lambda datos: _validar(Respuesta, datos), registrar,
-        )  # fmt: skip
+    for bloque in bloques(paginas, config.max_caracteres, vision):
+        try:
+            r = pedir(
+                config, "responder", instrucciones, bloque, ESQUEMA_RESPUESTA,
+                lambda datos: _validar(Respuesta, datos), registrar, vision,
+            )  # fmt: skip
+        except SinTexto:
+            continue
         texto = _limpio(r.respuesta)
         if not texto or texto.lower() in ("null", "none"):
             continue
@@ -148,8 +155,10 @@ def responder(paginas, tipo, config, registrar):
     return v
 
 
-def valorar(paginas, tipo, config, registrar):
+def valorar(paginas, tipo, config, registrar, vision=None):
     """Lo que tenga activado el tipo. Un fallo aquí no hace perder los campos extraídos."""
+    if not _legibles(paginas, vision):
+        return []
     fuente = "\n".join(t for _, t in paginas)
     pedidos = []
     if tipo.generar_resumen:
@@ -159,12 +168,13 @@ def valorar(paginas, tipo, config, registrar):
     valores = []
     for funcion, vacio in pedidos:
         try:
-            v = funcion(paginas, tipo, config, registrar)
+            v = funcion(paginas, tipo, config, registrar, vision)
         except LLMNoDisponible as e:
             v = vacio
             v.problema = f"No se ha podido generar: {e}"
         if datos := sin_respaldo(v.valor, fuente):
-            aviso = f"Datos que no figuran en el documento: {', '.join(datos)}"
+            donde = "el texto reconocido" if vision and vision.enviadas else "el documento"
+            aviso = f"Datos que no figuran en {donde}: {', '.join(datos)}"
             v.problema = ". ".join(t for t in (v.problema, aviso) if t)
         valores.append(v)
     return valores

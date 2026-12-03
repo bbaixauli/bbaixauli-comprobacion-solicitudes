@@ -226,6 +226,30 @@ class ConfigLLM(ModeloConSecreto):
         validators=[MinValueValidator(1), MaxValueValidator(50)],
     )
 
+    class Vision(models.TextChoices):
+        NUNCA = "nunca", "No enviar imágenes"
+        OCR = "ocr", "Solo de las páginas leídas con OCR"
+        SIEMPRE = "siempre", "De todas las páginas"
+
+    vision = models.CharField(
+        "imágenes de página",
+        max_length=10,
+        choices=Vision,
+        default=Vision.NUNCA,
+        help_text="Solo para modelos con visión. Envía al servidor del LLM imágenes de los "
+        "documentos (DNI, firmas, fotografías…), además del texto.",
+    )
+    max_imagenes = models.PositiveSmallIntegerField(
+        "imágenes por llamada",
+        default=5,
+        validators=[MinValueValidator(1), MaxValueValidator(50)],
+        help_text="Cada una ocupa contexto, según el modelo.",
+    )
+    lado_imagen = models.PositiveSmallIntegerField(
+        "lado mayor de cada imagen (px)",
+        default=1500,
+        validators=[MinValueValidator(500), MaxValueValidator(4000)],
+    )
     formato = models.CharField(
         "formato de salida",
         max_length=10,

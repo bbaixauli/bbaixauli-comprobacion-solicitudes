@@ -11,6 +11,7 @@ from configuracion.models import ConfigLLM, LimitesSubida
 
 from . import analisis, ingesta, ocr
 from .models import Documento, Envio, Fichero, Informe, LlamadaLLM, Pagina, ValorExtraido
+from .vision import Vision
 
 log = logging.getLogger(__name__)
 
@@ -104,7 +105,12 @@ def preparar_analisis(documento):
     with transaction.atomic():
         consulta = Documento.objects.filter(pk=documento.pk)
         consulta.update(
-            estado=Documento.Estado.PENDIENTE, analisis=None, error="", recuperaciones=0
+            estado=Documento.Estado.PENDIENTE,
+            analisis=None,
+            error="",
+            recuperaciones=0,
+            imagenes=0,
+            aviso="",
         )
         # Con el tipo corregido no se vuelve a clasificar: se conserva lo que se detectó.
         consulta.filter(tipo_corregido=False).update(
@@ -139,12 +145,13 @@ def analizar_documento(documento_id):
         if config is None:
             raise llm.LLMNoDisponible("El LLM no está configurado")
         paginas = [(p.numero, p.texto) for p in documento.paginas()]
+        vision = _vision(documento, config)
         cambios = {"estado": E.ANALIZADO, "modelo": config.modelo, "analizado": timezone.now()}
         if documento.tipo_corregido:
-            extraidos = _extraer_corregido(documento, paginas, config, registrar)
+            extraidos = _extraer_corregido(documento, paginas, config, registrar, vision)
         else:
             esperados = solicitud.tipo.esperados.select_related("tipo_documento")
-            r = analisis.analizar(paginas, esperados, config, registrar)
+            r = analisis.analizar(paginas, esperados, config, registrar, vision)
             extraidos = r.valores
             cambios |= {
                 "tipo": r.tipo,
@@ -154,6 +161,8 @@ def analizar_documento(documento_id):
                 "varios_documentos": r.varios_documentos,
             }
         valores = [ValorExtraido(documento=documento, **vars(v)) for v in extraidos]
+        if vision:
+            cambios |= {"imagenes": len(vision.enviadas), "aviso": vision.aviso}
     except llm.LLMNoDisponible as e:
         cambios = {"estado": E.ERROR, "error": str(e)}
     except Exception:
@@ -212,9 +221,26 @@ def generar_informe(informe_id):
     Informe.objects.filter(pk=informe_id, estado=E.GENERANDO).update(**cambios)
 
 
-def _extraer_corregido(documento, paginas, config, registrar):
+def _vision(documento, config):
+    """Páginas que se enviarán como imagen, según la configuración. None si no se usa."""
+    V = ConfigLLM.Vision
+    if config.vision == V.NUNCA:
+        return None
+    paginas = documento.paginas()
+    if config.vision == V.OCR:
+        # Las que no se pudieron leer también: quizá el modelo pueda.
+        paginas = paginas.exclude(origen=Pagina.Origen.NATIVO)
+    ruta = documento.fichero.archivo.path
+    return Vision(
+        paginas.values_list("numero", flat=True),
+        lambda numero: ocr.imagen_llm(ruta, numero, config.lado_imagen),
+        config,
+    )
+
+
+def _extraer_corregido(documento, paginas, config, registrar, vision):
     if documento.tipo_manual:
-        return analisis.extraer_tipo(paginas, documento.tipo_manual, config, registrar)
+        return analisis.extraer_tipo(paginas, documento.tipo_manual, config, registrar, vision)
     return []
 
 

@@ -91,6 +91,7 @@ class ConfigLLMForm(FormularioConSecreto):
         model = ConfigLLM
         fields = [
             "url", "clave", "ca_pem", "modelo", "formato", "max_caracteres", "max_salida",
+            "vision", "max_imagenes", "lado_imagen",
             "tiempo_maximo", "concurrencia",
         ]  # fmt: skip
 

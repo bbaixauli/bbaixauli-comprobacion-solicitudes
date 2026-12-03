@@ -20,6 +20,8 @@
   <p>Estado: {{ documento.get_estado_display }}{% if documento.error %} · <span class="errorlist">{{ documento.error }}</span>{% endif %}</p>
   <p>Detectado: <strong>{{ documento.tipo_nombre|default:"No reconocido" }}</strong>{% if documento.confianza %} · confianza {{ documento.get_confianza_display|lower }}{% endif %}{% if documento.motivo %} · {{ documento.motivo }}{% endif %}</p>
   {% if documento.tipo_corregido %}<p>Confirmado como <strong>{{ documento.tipo_manual_nombre|default:"ninguno de los esperados" }}</strong> por {{ documento.corregido_por }} el {{ documento.corregido|date:"d/m/Y H:i" }}.</p>{% endif %}
+  {% if documento.imagenes %}<p><small>Analizado también con la imagen de {{ documento.imagenes }} página{{ documento.imagenes|pluralize }}.</small></p>{% endif %}
+  {% if documento.aviso %}<p class="aviso">{{ documento.aviso }}.</p>{% endif %}
   {% if documento.varios_documentos %}<p class="aviso">Puede contener varios documentos. Solo se ha analizado como uno.</p>{% endif %}
   {% if documento.en_curso %}<p class="aviso">Se está analizando. <a href="">Actualizar</a></p>{% else %}
   <form method="post" action="{% url 'corregir_tipo' documento.pk %}" class="ficha">{% csrf_token %}

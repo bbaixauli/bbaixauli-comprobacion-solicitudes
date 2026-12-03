@@ -52,7 +52,7 @@ El **prompt del informe** admite variables:
 En **Conservación** está el plazo por defecto; cada tipo puede usar ese, uno propio o no borrar nunca. Cuenta desde la última aportación. **Sin plazo no se borra nada.** El borrado es diario y definitivo; si un cambio fuera a borrar solicitudes ya, pide confirmación. Una solicitud se puede **retener** desde su página.
 
 ### Otras pantallas
-- **LLM**: conexión, modelo y formato de salida. «Probar conexión» indica qué formatos admite.
+- **LLM**: conexión, modelo y formato de salida. «Probar conexión» indica qué formatos admite, si ve imágenes y su contexto. Con un modelo con visión se pueden enviar también **imágenes de las páginas** (nunca, solo las leídas con OCR o todas): ayudan con escaneados difíciles, pero envían al servidor imágenes de DNI, firmas y fotografías. Lo que el modelo lea en la imagen y no coincida con el texto queda señalado.
 - **Active Directory**: «Probar conexión» admite un usuario para ver qué rol tendría.
 - **Estado**: procesos, cola, errores, uso del LLM y espacio en disco.
 - **Auditoría**: accesos, consultas, descargas y cambios. Las consultas repetidas se registran una vez cada diez minutos.

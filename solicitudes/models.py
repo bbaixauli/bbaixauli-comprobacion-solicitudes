@@ -299,6 +299,9 @@ class Documento(Recuperable):
     confianza = models.CharField(max_length=5, choices=Confianza, blank=True)
     motivo = models.TextField(blank=True)
     varios_documentos = models.BooleanField(default=False)
+    # Páginas enviadas al modelo como imagen, y si no se ha podido.
+    imagenes = models.PositiveIntegerField("imágenes enviadas", default=0)
+    aviso = models.TextField(blank=True)
 
     # Corrección del gestor. No toca lo detectado y sobrevive a los reprocesos.
     tipo_corregido = models.BooleanField(default=False)
@@ -480,6 +483,7 @@ class LlamadaLLM(models.Model):
     intento = models.PositiveSmallIntegerField(default=1)
     tokens_entrada = models.PositiveIntegerField(null=True, blank=True)
     tokens_salida = models.PositiveIntegerField(null=True, blank=True)
+    imagenes = models.PositiveSmallIntegerField("imágenes", default=0)
     duracion_ms = models.PositiveIntegerField("duración (ms)", default=0)
     error = models.TextField(blank=True)
     creada = models.DateTimeField(auto_now_add=True)

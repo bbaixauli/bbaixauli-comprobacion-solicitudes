@@ -179,7 +179,9 @@ def test_otra_clave_maestra(config, settings):
 def formulario(servidor, **cambios):
     return {
         "url": servidor.url, "clave": SECRETO, "ca_pem": "", "modelo": "m", "tiempo_maximo": 5,
-        "concurrencia": 2, "formato": "esquema", "max_caracteres": 40000, "max_salida": 4000,
+        "concurrencia": 2, "formato": "esquema", "vision": "nunca",
+        "max_imagenes": 5, "lado_imagen": 1500,
+        "max_caracteres": 40000, "max_salida": 4000,
     } | cambios  # fmt: skip
 
 
