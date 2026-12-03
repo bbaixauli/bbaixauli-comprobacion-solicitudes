@@ -45,3 +45,22 @@ consulta "select estado, error, count(*) from solicitudes_documento group by 1, 
 [ "$(consulta "select count(*) from solicitudes_documento where tipo_nombre='Solicitud'")" = 12 ]
 [ "$(consulta "select count(*) from solicitudes_valorextraido where cita_verificada and valido")" = 12 ]
 [ "$(consulta "select count(*) from solicitudes_llamadallm where error=''")" = 24 ]
+
+# Informe con los datos extraídos.
+docker compose exec -T web python - <<'PY'
+import os, django
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+django.setup()
+from cuentas.models import Usuario
+from solicitudes import informes
+from solicitudes.models import Solicitud
+from solicitudes.tasks import generar_informe
+i = informes.preparar(Solicitud.objects.first(), Usuario.objects.get(username="prueba"))
+generar_informe.defer(informe_id=i.pk)
+PY
+for _ in $(seq 20); do
+  [ "$(consulta "select count(*) from solicitudes_informe where estado='listo' and texto='Informe con AYUDA'")" = 1 ] && exit 0
+  sleep 1
+done
+consulta "select estado, error, texto from solicitudes_informe"
+exit 1

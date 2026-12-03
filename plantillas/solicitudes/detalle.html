@@ -43,6 +43,11 @@
 <ul>{% for d in revision.sin_clasificar %}<li>{% include "solicitudes/_documento.html" %}</li>{% endfor %}</ul>
 {% endif %}
 
+<h2>Informes</h2>
+{% if informes %}<ul>{% for i in informes %}<li><a href="{% url 'informe' i.pk %}">Informe {{ i.version }}</a> · {{ i.get_estado_display }} · {{ i.creado|date:"d/m/Y H:i" }}, por {{ i.usuario }}</li>{% endfor %}</ul>{% endif %}
+{% if solicitud.estado == "revisable" and es_actual %}<form method="post" action="{% url 'generar' solicitud.numero %}">{% csrf_token %}<p><button class="boton">Generar informe</button></p></form>
+{% elif not informes %}<p>Se podrá generar cuando la solicitud sea revisable.</p>{% endif %}
+
 <h2>Ficheros</h2>
 <div class="tabla"><table>
   <thead><tr><th>Fichero</th><th>Estado</th><th>Páginas</th><th></th></tr></thead>

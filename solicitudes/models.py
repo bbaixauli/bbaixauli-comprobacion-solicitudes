@@ -363,11 +363,57 @@ class CorreccionValor(models.Model):
         return f"{self.etiqueta}: {self.valor}"
 
 
+class Informe(models.Model):
+    class Estado(models.TextChoices):
+        PENDIENTE = "pendiente", "Pendiente"
+        GENERANDO = "generando", "Generando"
+        LISTO = "listo", "Listo"
+        ERROR = "error", "Error"
+
+    solicitud = models.ForeignKey(Solicitud, models.CASCADE, related_name="informes")
+    envio = models.ForeignKey(Envio, models.CASCADE, related_name="informes")
+    version = models.PositiveIntegerField()
+    estado = models.CharField(max_length=10, choices=Estado, default=Estado.PENDIENTE)
+    error = models.TextField(blank=True)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, models.PROTECT, related_name="informes")
+    creado = models.DateTimeField(auto_now_add=True)
+    # En qué se basó: no cambia aunque cambien después el prompt, el modelo o los datos.
+    prompt = models.TextField()
+    sistema = models.TextField()
+    mensaje = models.TextField()
+    datos = models.JSONField()
+    modelo = models.CharField(max_length=200, blank=True)
+    texto_generado = models.TextField(blank=True)
+    texto = models.TextField("texto", blank=True)
+    # Cuenta las ediciones, para no pisar las de otra persona.
+    edicion = models.PositiveIntegerField("edición", default=0)
+    editado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    editado = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-version"]
+        constraints = [
+            models.UniqueConstraint(fields=["solicitud", "version"], name="informe_version_unica")
+        ]
+
+    def __str__(self):
+        return f"Informe {self.version} de {self.solicitud}"
+
+    @property
+    def en_curso(self):
+        return self.estado in (self.Estado.PENDIENTE, self.Estado.GENERANDO)
+
+
 class LlamadaLLM(models.Model):
     """Traza de uso. No contiene textos de documentos ni respuestas."""
 
     documento = models.ForeignKey(
         Documento, models.SET_NULL, null=True, blank=True, related_name="llamadas"
+    )
+    informe = models.ForeignKey(
+        Informe, models.SET_NULL, null=True, blank=True, related_name="llamadas"
     )
     operacion = models.CharField("operación", max_length=20)
     modelo = models.CharField(max_length=200)

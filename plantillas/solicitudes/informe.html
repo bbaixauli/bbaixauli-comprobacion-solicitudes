@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load static %}
+{% block cabecera %}{% if informe.en_curso %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block contenido %}
+<p><a href="{% url 'detalle' informe.solicitud.numero %}">← {{ informe.solicitud.numero }}</a></p>
+<h1>{{ informe }}</h1>
+<p>{{ informe.get_estado_display }} · solicitado por {{ informe.usuario }} el {{ informe.creado|date:"d/m/Y H:i" }} con el envío {{ informe.envio.version }}{% if informe.modelo %} · modelo {{ informe.modelo }}{% endif %}</p>
+{% if otros|length > 1 %}<p>Versiones: {% for o in otros %}<a href="{% url 'informe' o.pk %}">{{ o.version }}</a> {% endfor %}</p>{% endif %}
+{% if informe.error %}<p class="aviso error">{{ informe.error }}</p>{% endif %}
+{% if desactualizado %}<p class="aviso">Los datos de la solicitud han cambiado desde este informe. Puedes generar otro.</p>{% endif %}
+{% if no_mencionados %}<p class="aviso error">El informe no menciona documentación obligatoria que falta: {{ no_mencionados|join:", " }}. Revísalo.</p>{% endif %}
+{% if informe.en_curso %}<p>Se está generando. La página se actualizará sola.</p>
+{% elif informe.estado == "error" %}<form method="post" action="{% url 'reintentar_informe' informe.pk %}">{% csrf_token %}<button>Reintentar</button></form>
+{% else %}
+<form method="post" class="ficha ancha">{% csrf_token %}
+  {{ form.as_p }}
+  <button class="boton">Guardar cambios</button>
+  <button type="button" data-copiar="id_texto">Copiar texto</button> <span id="copiado" role="status"></span>
+</form>
+{% if informe.editado_por %}<p>Editado por {{ informe.editado_por }} el {{ informe.editado|date:"d/m/Y H:i" }}.</p>
+<details><summary>Texto generado originalmente</summary><pre>{{ informe.texto_generado }}</pre></details>{% endif %}
+{% endif %}
+<details><summary>Instrucciones y datos utilizados</summary><pre>{{ informe.mensaje }}</pre></details>
+<script src="{% static 'copiar.js' %}" defer></script>
+{% endblock %}

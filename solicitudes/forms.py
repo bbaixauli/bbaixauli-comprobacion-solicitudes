@@ -47,3 +47,14 @@ class TipoForm(forms.Form):
         self.fields["tipo"].queryset = TipoDocumento.objects.filter(
             esperados__tipo_expediente=tipo_expediente
         )
+
+
+class InformeForm(forms.Form):
+    texto = forms.CharField(
+        label="Texto del informe", max_length=200000, widget=forms.Textarea(attrs={"rows": 28})
+    )
+    edicion = forms.IntegerField(min_value=0, max_value=2**31 - 2, widget=forms.HiddenInput)
+
+    def clean_texto(self):
+        # Los navegadores envían los saltos de línea como CRLF.
+        return self.cleaned_data["texto"].replace("\r\n", "\n")

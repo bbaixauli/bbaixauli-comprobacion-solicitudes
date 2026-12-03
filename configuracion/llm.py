@@ -125,6 +125,8 @@ def _turno(config):
 
 
 def _formato(config, esquema):
+    if esquema is None:
+        return {}
     if config.formato == config.Formato.ESQUEMA:
         return {
             "response_format": {
@@ -137,9 +139,13 @@ def _formato(config, esquema):
     return {}
 
 
+def sin_razonamiento(texto):
+    return re.sub(r"<think>.*?</think>", "", texto or "", flags=re.S).strip()
+
+
 def leer_json(texto):
     """Objeto JSON de la respuesta, tolerando razonamiento previo y bloques de código."""
-    texto = re.sub(r"<think>.*?</think>", "", texto or "", flags=re.S).strip()
+    texto = sin_razonamiento(texto)
     bloque = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", texto, flags=re.S)
     try:
         datos = json.loads(bloque.group(1) if bloque else texto)
@@ -165,15 +171,16 @@ def _llamar(cliente, config, mensajes, esquema, llamada):
         raise LLMNoDisponible("La respuesta no tiene el formato esperado. Revisa la URL base")
     if r.choices[0].finish_reason == "length":
         raise LLMNoDisponible("Respuesta cortada: aumenta los tokens máximos de salida")
-    return leer_json(r.choices[0].message.content)
+    contenido = r.choices[0].message.content
+    return sin_razonamiento(contenido) if esquema is None else leer_json(contenido)
 
 
 def completar(config, operacion, mensajes, esquema, validar, registrar=lambda llamada: None):
-    """Pide un JSON y lo devuelve validado, reintentando los fallos pasajeros.
+    """Pide un JSON (o texto, sin esquema), reintentando los fallos pasajeros.
 
-    `validar` recibe el objeto y devuelve el resultado o lanza RespuestaInvalida.
+    `validar` recibe el objeto o el texto y devuelve el resultado o lanza RespuestaInvalida.
     """
-    if config.formato != config.Formato.ESQUEMA:
+    if esquema is not None and config.formato != config.Formato.ESQUEMA:
         # Sin esquema en el servidor, se describe en las instrucciones.
         texto = json.dumps(esquema, ensure_ascii=False)
         sistema = f"{mensajes[0]['content']}\n\nResponde solo con un JSON según este esquema:\n"
