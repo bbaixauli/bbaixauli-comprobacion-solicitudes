@@ -9,6 +9,9 @@ from dataclasses import dataclass
 import ldap
 from ldap.filter import escape_filter_chars
 
+from config.diagnostico import Informe, diagnosticar_ldap
+from config.tls import contexto, pem_completo
+
 from .cifrado import ErrorCifrado
 from .models import ConfigLDAP, Usuario
 
@@ -74,7 +77,7 @@ class Directorio:
             con.set_option(ldap.OPT_TIMEOUT, float(c.tiempo_maximo))
             con.set_option(ldap.OPT_X_TLS_REQUIRE_CERT, ldap.OPT_X_TLS_DEMAND)
             if c.ca_pem.strip():
-                self._ca_propia(con, c.ca_pem)
+                self._ca_propia(con, pem_completo(c.ca_pem, c.ca_sistema))
             else:
                 con.set_option(ldap.OPT_X_TLS_NEWCTX, 0)
             if c.cifrado == c.Cifrado.STARTTLS:
@@ -178,3 +181,12 @@ class Directorio:
                 return "Conexión correcta, pero no se encuentra el usuario de prueba"
             rol = Usuario.Rol(self._persona(con, *encontrado).rol).label
             return f"Conexión correcta. Rol de {usuario}: {rol}"
+
+    def diagnosticar(self) -> Informe:
+        c = self.config
+        return diagnosticar_ldap(
+            c.servidor,
+            c.puerto,
+            c.cifrado == c.Cifrado.STARTTLS,
+            lambda estricto: contexto(c.ca_pem, c.ca_sistema, estricto),
+        )

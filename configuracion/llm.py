@@ -4,7 +4,6 @@ import json
 import logging
 import re
 import secrets
-import ssl
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -14,6 +13,8 @@ import openai
 from django.db import connection
 from PIL import Image, ImageDraw, ImageFont
 
+from config.diagnostico import TIEMPO, causa, diagnosticar_url
+from config.tls import CANoValida, contexto
 from cuentas.cifrado import ErrorCifrado
 
 log = logging.getLogger(__name__)
@@ -53,20 +54,43 @@ class Llamada:
     error: str = ""
 
 
+def _cliente_http(config):
+    verificar = contexto(config.ca_pem, config.ca_sistema, config.tls_estricto)
+    entorno = config.proxy_modo == "entorno"
+    return httpx2.Client(
+        verify=verificar,
+        timeout=config.tiempo_maximo,
+        # Sin redirecciones: la clave y los documentos solo van a la URL configurada.
+        follow_redirects=False,
+        trust_env=entorno,
+        proxy=None if entorno else config.proxy() or None,
+    )
+
+
 def crear_cliente(config):
     """Cliente OpenAI contra el proxy. Quien lo crea debe cerrarlo (usar con `with`)."""
-    verificar = True
-    if config.ca_pem.strip():
-        verificar = ssl.create_default_context(cadata=config.ca_pem)
     return openai.OpenAI(
         base_url=config.url,
         api_key=config.clave,
         timeout=config.tiempo_maximo,
         max_retries=0,
-        # Sin redirecciones: la clave y los documentos solo van a la URL configurada.
-        http_client=httpx2.Client(
-            verify=verificar, timeout=config.tiempo_maximo, follow_redirects=False
-        ),
+        http_client=_cliente_http(config),
+    )
+
+
+def diagnosticar(config):
+    """Informe de la conexión, sin usar la clave."""
+
+    def pedir():
+        with _cliente_http(config) as c:
+            return c.get(config.url.rstrip("/") + "/models", timeout=TIEMPO).status_code
+
+    return diagnosticar_url(
+        config.url,
+        config.proxy(),
+        lambda estricto: contexto(config.ca_pem, config.ca_sistema, estricto),
+        config.tls_estricto,
+        pedir,
     )
 
 
@@ -78,14 +102,12 @@ def _errores():
         raise
     except ErrorCifrado as e:
         raise LLMNoDisponible(str(e)) from e
-    except ssl.SSLError as e:
-        raise LLMNoDisponible("El certificado de la CA no es válido") from e
+    except CANoValida as e:
+        raise LLMNoDisponible(str(e)) from e
     except openai.APITimeoutError as e:
         raise LLMNoDisponible("El servidor no ha respondido a tiempo", True) from e
     except openai.APIConnectionError as e:
-        raise LLMNoDisponible(
-            "No se puede conectar con el servidor o su certificado no es válido", True
-        ) from e
+        raise LLMNoDisponible(f"No se puede conectar con el servidor: {causa(e)}", True) from e
     except openai.APIStatusError as e:
         transitorio = e.status_code in (408, 409, 429) or e.status_code >= 500
         raise LLMNoDisponible(_mensaje_http(e.status_code), transitorio, e.status_code) from e

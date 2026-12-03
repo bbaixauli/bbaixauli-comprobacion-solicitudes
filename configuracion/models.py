@@ -10,6 +10,7 @@ from django.db import models, transaction
 from django.db.models import Q
 from django.db.models.functions import Lower
 
+from config.diagnostico import proxy_del_entorno
 from cuentas.secretos import ModeloConSecreto
 
 
@@ -197,6 +198,20 @@ def validar_url(valor):
         raise ValidationError("Indica una URL http(s) sin usuario, parámetros ni espacios.")
 
 
+def validar_proxy(valor):
+    try:
+        p = urlsplit(valor)
+        valido = (
+            p.scheme == "http" and p.hostname and p.port != 0
+            and not (p.username or p.password or p.query or p.fragment or p.path.strip("/"))
+            and not any(c.isspace() for c in valor)
+        )  # fmt: skip
+    except ValueError:
+        valido = False
+    if not valido:
+        raise ValidationError("Indica http://servidor:puerto, sin usuario ni contraseña.")
+
+
 class ConfigLLM(ModeloConSecreto):
     """Conexión única (pk=1) con el proxy LiteLLM, compatible con la API de OpenAI."""
 
@@ -213,6 +228,34 @@ class ConfigLLM(ModeloConSecreto):
     )
     ca_pem = models.TextField(
         "certificado de la CA (PEM)", blank=True, help_text="Vacío: se usan las CA del sistema."
+    )
+    ca_sistema = models.BooleanField(
+        "confiar también en las CA del sistema",
+        default=True,
+        help_text="Solo con una CA propia. Si no, se confía únicamente en ella.",
+    )
+    tls_estricto = models.BooleanField(
+        "comprobación estricta de los certificados",
+        default=True,
+        help_text="Desmárcala solo si «Diagnosticar» lo aconseja: admite CA antiguas. El "
+        "certificado se comprueba siempre.",
+    )
+    proxy_modo = models.CharField(
+        "proxy",
+        max_length=10,
+        choices=[
+            ("entorno", "El del entorno, si lo hay"),
+            ("ninguno", "Ninguno"),
+            ("propio", "El indicado"),
+        ],
+        default="entorno",
+    )
+    proxy_url = models.CharField(
+        "dirección del proxy",
+        max_length=300,
+        blank=True,
+        validators=[validar_proxy],
+        help_text="Por ejemplo, http://proxy:8080, sin usuario ni contraseña.",
     )
     modelo = models.CharField(max_length=200)
     tiempo_maximo = models.PositiveIntegerField(
@@ -275,6 +318,21 @@ class ConfigLLM(ModeloConSecreto):
 
     def __str__(self):
         return self.modelo
+
+    def clean(self):
+        if self.proxy_modo == "propio" and not self.proxy_url:
+            raise ValidationError({"proxy_url": "Indica la dirección del proxy."})
+
+    def proxy(self):
+        """Proxy que se usará para llegar al servidor; vacío si ninguno."""
+        if self.proxy_modo == "ninguno":
+            return ""
+        if self.proxy_modo == "propio":
+            return self.proxy_url
+        p = urlsplit(self.url)
+        return proxy_del_entorno(
+            p.scheme, p.hostname, p.port or (443 if p.scheme == "https" else 80)
+        )
 
 
 class LimitesSubida(models.Model):
