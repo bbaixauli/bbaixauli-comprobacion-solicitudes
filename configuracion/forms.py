@@ -2,6 +2,7 @@ from django import forms
 
 from cuentas.secretos import FormularioConSecreto
 
+from . import plantilla
 from .models import (
     CampoDocumento,
     ConfigLLM,
@@ -25,6 +26,21 @@ class TipoExpedienteForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         # El código enlaza con los números de expediente. Deshabilitado, se ignora lo enviado.
         self.fields["codigo"].disabled = self.instance.pk is not None
+        campo = self.fields["prompt_informe"]
+        campo.widget.attrs["placeholder"] = plantilla.PREDEFINIDO
+        lista = "; ".join(f"{{{{{n}}}}}: {d}" for n, d in plantilla.VARIABLES.items())
+        campo.help_text = (
+            f"Variables: {lista}. Si no usas ninguna de datos, se añade {{{{informacion}}}} al "
+            "final. Vacío: se usa el texto de ejemplo."
+        )
+
+    def clean_prompt_informe(self):
+        prompt = self.cleaned_data["prompt_informe"]
+        try:
+            plantilla.comprobar(prompt)
+        except plantilla.VariableDesconocida as e:
+            raise forms.ValidationError(str(e)) from e
+        return prompt
 
 
 class ClonarForm(forms.ModelForm):

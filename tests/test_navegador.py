@@ -198,6 +198,27 @@ def test_subir_revisar_y_corregir(pagina, tmp_path, datos):
     pagina.click("text=← 2026-001234-000001")
     pagina.wait_for_selector("text=Está toda la documentación obligatoria")
     pagina.wait_for_selector("text=00000000T")
+
+    # Informe: generar, editar y copiar.
+    servidor.responder = lambda cuerpo: "Informe de prueba"
+    pagina.click("text=Generar informe")
+    pagina.wait_for_selector("text=Se está generando")
+    esperar_worker()
+    pagina.wait_for_selector("#id_texto", timeout=15000)  # se actualiza sola
+    assert pagina.input_value("#id_texto") == "Informe de prueba"
+    pagina.fill("#id_texto", "Informe editado")
+    if os.environ.get("CAPTURA"):
+        pagina.screenshot(path=os.environ["CAPTURA"] + ".informe.png", full_page=True)
+    pagina.click("text=Guardar cambios")
+    pagina.wait_for_selector("text=Informe guardado")
+    pagina.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    for con_permiso in (True, False):
+        pagina.evaluate("navigator.clipboard.writeText('')")
+        if not con_permiso:  # como en una página sin HTTPS
+            pagina.evaluate("() => { navigator.clipboard.writeText = () => Promise.reject(); }")
+        pagina.click("text=Copiar texto")
+        pagina.wait_for_selector("#copiado:text-is('Copiado')")
+        assert pagina.evaluate("navigator.clipboard.readText()") == "Informe editado"
     servidor.http.shutdown()
     servidor.http.server_close()
 

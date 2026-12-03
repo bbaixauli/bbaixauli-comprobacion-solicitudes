@@ -7,15 +7,16 @@ from django.db import transaction
 from django.db.models import Count
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
-from . import ocr
-from .forms import FiltroForm, SubidaForm, TipoForm
+from . import informes, ocr
+from .forms import FiltroForm, InformeForm, SubidaForm, TipoForm
 from .ingesta import ErrorIngesta, ingestar_zip
-from .models import Documento, Fichero, Solicitud
+from .models import Documento, Fichero, Informe, Solicitud
 from .revision import corregir_campos as guardar_campos
 from .revision import datos, fijar_tipo, quitar_tipo, revisar
-from .tasks import analizar_documento, preparar_analisis, procesar_fichero
+from .tasks import analizar_documento, generar_informe, preparar_analisis, procesar_fichero
 
 
 @require_safe
@@ -87,6 +88,7 @@ def detalle(request, numero):
             "envio": envio,
             "ficheros": ficheros,
             "revision": revisar(envio) if envio else None,
+            "informes": solicitud.informes.select_related("usuario"),
             "es_actual": envio is not None and envio == envios.first(),
         },
     )
@@ -292,3 +294,85 @@ def analizar_todo(request, numero):
     solicitud.recalcular_estado()
     messages.success(request, f"Se volverán a analizar {cuantos} documentos")
     return redirect("detalle", numero)
+
+
+# --- Informes
+
+
+@require_POST
+def generar(request, numero):
+    solicitud = get_object_or_404(Solicitud.objects.visibles_para(request.user), numero=numero)
+    try:
+        with transaction.atomic():
+            nuevo = informes.preparar(solicitud, request.user)
+            generar_informe.defer(informe_id=nuevo.pk)
+    except informes.NoSePuedeGenerar as e:
+        messages.error(request, str(e))
+        return redirect("detalle", numero)
+    return redirect("informe", nuevo.pk)
+
+
+def _informe(request, pk):
+    visibles = Solicitud.objects.visibles_para(request.user)
+    return get_object_or_404(
+        Informe.objects.select_related("solicitud__tipo", "envio", "usuario", "editado_por"),
+        pk=pk,
+        solicitud__in=visibles,
+    )
+
+
+@require_http_methods(["GET", "POST"])
+def informe(request, pk):
+    i = _informe(request, pk)
+    form = InformeForm(initial={"texto": i.texto, "edicion": i.edicion})
+    if request.method == "POST":
+        form = InformeForm(request.POST)
+        if i.estado != Informe.Estado.LISTO:
+            messages.error(request, "El informe todavía no se puede editar")
+            return redirect("informe", pk)
+        if form.is_valid():
+            edicion = form.cleaned_data["edicion"]
+            guardado = Informe.objects.filter(
+                pk=pk, estado=Informe.Estado.LISTO, edicion=edicion
+            ).update(
+                texto=form.cleaned_data["texto"],
+                edicion=edicion + 1,
+                editado_por=request.user,
+                editado=timezone.now(),
+            )
+            if guardado:
+                messages.success(request, "Informe guardado")
+                return redirect("informe", pk)
+            messages.error(
+                request,
+                "Otra persona ha modificado el informe. Tu texto sigue en el formulario: "
+                "cópialo, recarga la página y aplica tus cambios.",
+            )
+    return render(
+        request,
+        "solicitudes/informe.html",
+        {
+            "informe": i,
+            "form": form,
+            "desactualizado": informes.desactualizado(i),
+            "no_mencionados": informes.no_mencionados(i) if i.texto else [],
+            "otros": i.solicitud.informes.all(),
+        },
+    )
+
+
+@require_POST
+def reintentar_informe(request, pk):
+    i = _informe(request, pk)
+    with transaction.atomic():
+        Solicitud.objects.select_for_update().get(pk=i.solicitud_id)
+        en_curso = [Informe.Estado.PENDIENTE, Informe.Estado.GENERANDO]
+        libre = not i.solicitud.informes.filter(estado__in=en_curso).exists()
+        aceptado = libre and Informe.objects.filter(pk=pk, estado=Informe.Estado.ERROR).update(
+            estado=Informe.Estado.PENDIENTE
+        )
+        if aceptado:
+            generar_informe.defer(informe_id=pk)
+    if not aceptado:
+        messages.error(request, "Este informe no se puede reintentar")
+    return redirect("informe", pk)

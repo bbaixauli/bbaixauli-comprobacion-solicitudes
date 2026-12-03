@@ -10,7 +10,7 @@ from configuracion import llm
 from configuracion.models import ConfigLLM, LimitesSubida
 
 from . import analisis, ingesta, ocr
-from .models import Documento, Envio, Fichero, LlamadaLLM, Pagina, ValorExtraido
+from .models import Documento, Envio, Fichero, Informe, LlamadaLLM, Pagina, ValorExtraido
 
 log = logging.getLogger(__name__)
 
@@ -165,6 +165,49 @@ def analizar_documento(documento_id):
         cambios = {"estado": E.ERROR, "error": "Error interno al guardar el análisis"}
         _guardar(documento_id, token, cambios, [])
     solicitud.recalcular_estado()
+
+
+@app.task(queue="llm")
+def generar_informe(informe_id):
+    E = Informe.Estado
+    if not Informe.objects.filter(pk=informe_id, estado=E.PENDIENTE).update(
+        estado=E.GENERANDO, error=""
+    ):
+        return
+    informe = Informe.objects.get(pk=informe_id)
+
+    def registrar(llamada):
+        LlamadaLLM.objects.create(informe_id=informe_id, **vars(llamada))
+
+    def validar(texto):
+        texto = texto.replace("\0", "").strip()
+        if not texto:
+            raise llm.RespuestaInvalida("El modelo ha devuelto un informe vacío")
+        return texto
+
+    try:
+        config = ConfigLLM.actual()
+        if config is None:
+            raise llm.LLMNoDisponible("El LLM no está configurado")
+        if len(informe.mensaje) > config.max_caracteres:
+            raise llm.LLMNoDisponible("La información supera el tamaño máximo por llamada")
+        mensajes = [
+            {"role": "system", "content": informe.sistema},
+            {"role": "user", "content": informe.mensaje},
+        ]
+        texto = llm.completar(config, "informe", mensajes, None, validar, registrar)
+        cambios = {
+            "estado": E.LISTO,
+            "modelo": config.modelo,
+            "texto_generado": texto,
+            "texto": texto,
+        }
+    except llm.LLMNoDisponible as e:
+        cambios = {"estado": E.ERROR, "error": str(e)}
+    except Exception:
+        log.exception("Error al generar el informe %s", informe_id)
+        cambios = {"estado": E.ERROR, "error": "Error interno al generar el informe"}
+    Informe.objects.filter(pk=informe_id, estado=E.GENERANDO).update(**cambios)
 
 
 def _extraer_corregido(documento, paginas, config, registrar):

@@ -2,7 +2,7 @@ import pytest
 from django.urls import get_resolver
 
 from configuracion.models import TipoDocumento, TipoExpediente
-from solicitudes.models import Documento
+from solicitudes.models import Documento, Informe
 
 pytestmark = pytest.mark.django_db
 A_ENTRAR = "/entrar/?next="
@@ -18,6 +18,9 @@ MATRIZ = {
     "ficheros/<int:pk>/pdf/": (302, 403, 404, 404),
     "ficheros/<int:pk>/paginas/<int:numero>/": (302, 403, 404, 404),
     "solicitudes/<str:numero>/analizar/": (302, 403, 405, 405),
+    "solicitudes/<str:numero>/informes/": (302, 403, 405, 405),
+    "informes/<int:pk>/": (302, 403, 200, 200),
+    "informes/<int:pk>/reintentar/": (302, 403, 405, 405),
     "documentos/<int:pk>/": (302, 403, 200, 200),
     "documentos/<int:pk>/tipo/": (302, 403, 405, 405),
     "documentos/<int:pk>/campos/": (302, 403, 405, 405),
@@ -69,6 +72,13 @@ def test_matriz(client, crear_usuario, crear_fichero, ruta, indice, rol):
     pk = {
         "solicitudes/": fichero.envio.solicitud.numero,
         "ficheros/": fichero.pk,
+        "informes/": Informe.objects.create(
+            solicitud=fichero.envio.solicitud,
+            envio=fichero.envio,
+            version=1,
+            usuario=fichero.envio.usuario,
+            datos={"esperados": []},
+        ).pk,
         "documentos/": Documento.objects.create(fichero=fichero).pk,
         "admin/expedientes/": TipoExpediente.objects.create(codigo="000001", nombre="x").pk,
         "admin/documentos/": TipoDocumento.objects.create(nombre="x").pk,
