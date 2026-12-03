@@ -35,11 +35,13 @@
     <div class="campo">
       <label for="campo-{{ x.clave }}">{{ x.etiqueta }}</label>
       <input type="hidden" name="mostrado-{{ x.clave }}" value="{{ x.valor }}">
-      <input id="campo-{{ x.clave }}" name="campo-{{ x.clave }}" value="{{ x.valor }}" maxlength="2000" autocomplete="off">
+      {% if x.largo %}<textarea id="campo-{{ x.clave }}" name="campo-{{ x.clave }}" maxlength="2000" rows="6">{{ x.valor }}</textarea>
+      {% if x.automatico and x.valor %}<p><small>Redactado automáticamente. Revísalo.</small></p>{% endif %}
+      {% else %}<input id="campo-{{ x.clave }}" name="campo-{{ x.clave }}" value="{{ x.valor }}" maxlength="2000" autocomplete="off">{% endif %}
       {% if x.problema %}<p class="errorlist">{{ x.problema }}</p>{% endif %}
       {% if x.correccion %}<p><small>Corregido por {{ x.correccion.usuario }} el {{ x.correccion.fecha|date:"d/m/Y H:i" }}. Extraído: {{ x.extraido.valor|default:"nada" }}.</small>
         <label class="opcion"><input type="checkbox" name="deshacer-{{ x.clave }}"> Deshacer corrección</label></p>{% endif %}
-      {% if x.extraido.cita %}<p><small>«{{ x.extraido.cita }}»{% if x.extraido.pagina %} <a href="#visor" data-pagina="{{ x.extraido.pagina }}">página {{ x.extraido.pagina }}</a>{% endif %}</small></p>{% endif %}
+      {% if x.extraido.cita %}<p><small>«{{ x.extraido.cita|linebreaksbr }}»{% if x.extraido.pagina %} <a href="#visor" data-pagina="{{ x.extraido.pagina }}">página {{ x.extraido.pagina }}</a>{% endif %}</small></p>{% endif %}
     </div>
     {% endfor %}
     <button class="boton">Guardar correcciones</button>

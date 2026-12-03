@@ -46,6 +46,7 @@ def instantanea(envio):
                     "valor": x.valor,
                     "corregido": x.correccion is not None,
                     "problema": x.problema,
+                    "automatico": x.automatico,
                 }
                 for x in d.datos
             ],
@@ -88,6 +89,8 @@ def _texto_documento(d):
         notas = []
         if x["corregido"]:
             notas.append("corregido por una persona")
+        if x.get("automatico") and x["valor"]:
+            notas.append("redactado automáticamente a partir del documento")
         if x["problema"]:
             notas.append(f"AVISO: {x['problema']}")
         nota = f" [{'; '.join(notas)}]" if notas else ""

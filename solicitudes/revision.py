@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from .models import CorreccionValor, Documento, Fichero
 from .validadores import VALIDADORES, ValorInvalido
+from .valoracion import AUTOMATICOS, RESPUESTA, RESUMEN
 
 
 @dataclass
@@ -31,6 +32,15 @@ class Dato:
             return self.correccion.problema
         return self.extraido.problema if self.extraido else ""
 
+    @property
+    def automatico(self):
+        """Texto redactado por el LLM, no copiado del documento."""
+        return self.tipo in AUTOMATICOS and self.correccion is None
+
+    @property
+    def largo(self):
+        return self.tipo in AUTOMATICOS
+
 
 def datos(documento):
     """Campos del documento: los extraídos, los configurados y los corregidos."""
@@ -41,10 +51,16 @@ def datos(documento):
     if tipo:
         for c in tipo.campos.all():
             resultado.setdefault(c.clave, Dato(c.clave, c.etiqueta, c.tipo))
+        if tipo.generar_resumen:
+            resultado.setdefault(RESUMEN, Dato(RESUMEN, "Resumen", "resumen"))
+        if tipo.pregunta:
+            resultado.setdefault(RESPUESTA, Dato(RESPUESTA, tipo.pregunta, "respuesta"))
         for c in documento.correcciones.all():
             if c.tipo_documento_id == tipo.pk:
                 dato = resultado.setdefault(c.clave, Dato(c.clave, c.etiqueta, c.tipo))
-                dato.correccion = c
+                # La respuesta corregida de una pregunta no vale para otra distinta.
+                if c.clave != RESPUESTA or c.etiqueta == dato.etiqueta:
+                    dato.correccion = c
     return list(resultado.values())
 
 

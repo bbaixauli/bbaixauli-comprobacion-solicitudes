@@ -283,6 +283,9 @@ def extraer_tipo(paginas, tipo, config, registrar=lambda llamada: None):
     """Valores de un documento cuyo tipo ya se conoce."""
     paginas = [(n, t) for n, t in paginas if t.strip()]
     campos = list(tipo.campos.all())
-    if not paginas or not campos:
+    if not paginas:
         return []
-    return extraer(paginas, tipo, campos, config, registrar)
+    from .valoracion import valorar
+
+    valores = extraer(paginas, tipo, campos, config, registrar) if campos else []
+    return valores + valorar(paginas, tipo, config, registrar)

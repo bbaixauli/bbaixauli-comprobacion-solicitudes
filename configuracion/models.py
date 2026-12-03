@@ -73,6 +73,14 @@ class TipoDocumento(models.Model):
     descripcion = models.TextField(
         "descripción", blank=True, help_text="Ayuda al LLM a reconocer el documento."
     )
+    generar_resumen = models.BooleanField(
+        default=False, help_text="Genera un párrafo que resume el contenido."
+    )
+    pregunta = models.CharField(
+        max_length=500,
+        blank=True,
+        help_text="El LLM la responde con citas, por ejemplo: ¿justifica la necesidad?",
+    )
 
     class Meta:
         verbose_name = "tipo de documento"
