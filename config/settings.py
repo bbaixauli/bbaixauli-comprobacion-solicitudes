@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "procrastinate.contrib.django",
+    "auditoria",
     "cuentas",
     "configuracion",
     "solicitudes",
@@ -48,6 +49,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "config.cabeceras.CabecerasMiddleware",
+    "auditoria.middleware.AuditoriaMiddleware",
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
     "cuentas.permisos.RolMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -97,6 +100,16 @@ LOGOUT_REDIRECT_URL = "entrar"
 # El rol se lee de AD al entrar: limita cuánto tarda en aplicarse un cambio de grupo.
 SESSION_COOKIE_AGE = 8 * 3600
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG
+
+# Solo si hay un proxy que fija siempre esta cabecera; si no, la podría falsear el cliente.
+if os.environ.get("PROXY_HTTPS", "0") == "1":
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+NUM_PROXIES = int(os.environ.get("NUM_PROXIES", "0"))
+SECURE_SSL_REDIRECT = not DEBUG
+SECURE_REDIRECT_EXEMPT = [r"^salud/$"]
+SECURE_HSTS_SECONDS = int(os.environ.get("HSTS_SEGUNDOS", "0" if DEBUG else "31536000"))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+X_FRAME_OPTIONS = "DENY"
 
 LANGUAGE_CODE = "es"
 TIME_ZONE = "Europe/Madrid"

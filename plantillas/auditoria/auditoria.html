@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block ancho %}ancho{% endblock %}
+{% block contenido %}
+<h1>Auditoría</h1>
+<form method="get" class="filtro">
+  {% for c in filtro %}<label>{{ c.label }} {{ c }}{{ c.errors }}</label>{% endfor %}
+  <button>Filtrar</button>
+</form>
+<div class="tabla"><table>
+  <thead><tr><th>Fecha</th><th>Usuario</th><th>IP</th><th>Acción</th><th>Expediente</th><th>Objeto</th><th>Detalle</th></tr></thead>
+  <tbody>
+  {% for e in pagina %}<tr>
+    <td>{{ e.fecha|date:"d/m/Y H:i:s" }}</td><td>{{ e.nombre|default:"(aplicación o desconocido)" }}</td><td>{{ e.ip|default_if_none:"" }}</td>
+    <td>{{ e.accion }}</td><td>{{ e.expediente }}</td><td>{{ e.objeto }}</td><td>{{ e.detalle }}</td>
+  </tr>{% empty %}<tr><td colspan="7">No hay eventos.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% include "solicitudes/_paginas.html" %}
+{% endblock %}

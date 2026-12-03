@@ -1,0 +1,18 @@
+{
+	admin off
+	http_port 8080
+	https_port 8443
+	auto_https disable_redirects
+}
+
+https://{$NOMBRE}:8443 {
+	tls internal
+	reverse_proxy web:8000 {
+		# Se descarta lo que envíe el cliente: Caddy es el primer proxy.
+		header_up X-Forwarded-For {remote_host}
+	}
+}
+
+http://{$NOMBRE}:8080 {
+	redir https://{$NOMBRE}:{$PUERTO}{uri} 308
+}

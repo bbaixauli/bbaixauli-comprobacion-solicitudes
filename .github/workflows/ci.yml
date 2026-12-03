@@ -20,6 +20,8 @@ jobs:
         with: {python-version: "3.13"}
       - run: sudo apt-get update && sudo apt-get install -y libldap2-dev libsasl2-dev tesseract-ocr tesseract-ocr-spa tesseract-ocr-cat
       - run: uv sync --locked
+      - name: Dependencias con vulnerabilidades conocidas
+        run: uv export --frozen --no-dev --no-emit-project -q -o "$RUNNER_TEMP/req.txt" && uvx pip-audit --disable-pip -r "$RUNNER_TEMP/req.txt"
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run python manage.py makemigrations --check --dry-run
@@ -44,5 +46,14 @@ jobs:
       - name: El usuario sin privilegios puede escribir en el volumen
         run: docker compose exec -T web sh -c 'test "$(id -u)" != 0 && touch /datos/prueba'
       - run: bash tests/compose_ingesta.sh
+      - name: Entorno con HTTPS
+        run: |
+          docker compose down -v
+          desplegar/generar_env.sh
+          docker compose -f compose.yaml -f compose.https.yaml up --detach --wait --wait-timeout 300 web worker worker-llm proxy
+          docker compose -f compose.yaml -f compose.https.yaml cp proxy:/data/caddy/pki/authorities/local/root.crt ca.crt
+          curl --fail --silent --cacert ca.crt https://localhost:8443/entrar/ -o /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/)" = 308
+          ! curl --silent http://localhost:8000/salud/
       - if: failure()
         run: docker compose logs

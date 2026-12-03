@@ -4,6 +4,7 @@ import threading
 
 import pytest
 from django.db import connection
+from playwright.sync_api import Error
 from procrastinate.contrib.django.models import ProcrastinateJob
 
 from configuracion.models import (
@@ -16,6 +17,18 @@ from configuracion.models import (
 from solicitudes.models import Documento
 
 pytestmark = [pytest.mark.navegador, pytest.mark.django_db(transaction=True)]
+
+
+def esperar(pagina, expresion, segundos=15):
+    """wait_for_function usa eval, que la CSP de la aplicación bloquea."""
+    for _ in range(segundos * 10):
+        try:
+            if pagina.evaluate(expresion):
+                return
+        except Error:  # la página se está recargando
+            pass
+        pagina.wait_for_timeout(100)
+    pytest.fail(f"No se cumple: {expresion}")
 
 
 @pytest.fixture
@@ -175,12 +188,13 @@ def test_subir_revisar_y_corregir(pagina, tmp_path, datos):
 
     # Visor: la cita lleva a su página.
     pagina.click("a:text-is('a.pdf')")
-    pagina.wait_for_function("document.getElementById('visor-imagen').naturalWidth > 100")
+    esperar(pagina, "document.getElementById('visor-imagen').naturalWidth > 100")
     pagina.click("text=página 2")
-    pagina.wait_for_function(
+    esperar(
+        pagina,
         "document.getElementById('visor-imagen').src.endsWith('/paginas/2/')"
         " && document.getElementById('visor-imagen').complete"
-        " && document.getElementById('visor-imagen').naturalWidth > 100"
+        " && document.getElementById('visor-imagen').naturalWidth > 100",
     )
     if os.environ.get("CAPTURA"):
         pagina.screenshot(path=os.environ["CAPTURA"] + ".doc.png", full_page=True)
@@ -241,4 +255,4 @@ def test_la_recarga_no_pierde_el_formulario(pagina, crear_fichero):
     pagina.wait_for_timeout(11000)
     assert pagina.evaluate("window.marca") == 1
     pagina.click("text=Añadir documentación")
-    pagina.wait_for_function("window.marca === undefined", timeout=12000)
+    esperar(pagina, "window.marca === undefined")

@@ -2,11 +2,28 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import ValidationError
 
+from auditoria.registro import registrar
+
+from . import intentos
 from .models import ConfigLDAP
 from .secretos import FormularioConSecreto
 
 
 class AccesoForm(AuthenticationForm):
+    def clean(self):
+        usuario = self.cleaned_data.get("username")
+        if not usuario or not self.cleaned_data.get("password"):
+            return super().clean()
+        marcas = intentos.anotar(self.request, usuario)
+        if marcas is None:
+            registrar("acceso bloqueado", request=self.request)
+            raise ValidationError(
+                "Demasiados intentos. Espera unos minutos y vuelve a probar.", code="bloqueado"
+            )
+        datos = super().clean()  # lanza un error si no se acierta
+        intentos.acierto(marcas)
+        return datos
+
     def get_invalid_login_error(self):
         if getattr(self.request, "directorio_caido", False):
             return ValidationError(
