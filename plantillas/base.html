@@ -26,7 +26,7 @@
   </form>
 </header>
 {% endif %}
-<main>
+<main class="{% block ancho %}{% endblock %}">
   {% for m in messages %}<p class="aviso {{ m.tags }}" role="status">{{ m }}</p>{% endfor %}
   {% block contenido %}{% endblock %}
 </main>

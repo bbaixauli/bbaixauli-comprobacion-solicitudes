@@ -275,7 +275,14 @@ def analizar(paginas, esperados, config, registrar=lambda llamada: None):
         return Resultado(motivo="El tipo de expediente no tiene documentos configurados")
     resultado = clasificar(paginas, esperados, config, registrar)
     if resultado.tipo is not None:
-        campos = list(resultado.tipo.campos.all())
-        if campos:
-            resultado.valores = extraer(paginas, resultado.tipo, campos, config, registrar)
+        resultado.valores = extraer_tipo(paginas, resultado.tipo, config, registrar)
     return resultado
+
+
+def extraer_tipo(paginas, tipo, config, registrar=lambda llamada: None):
+    """Valores de un documento cuyo tipo ya se conoce."""
+    paginas = [(n, t) for n, t in paginas if t.strip()]
+    campos = list(tipo.campos.all())
+    if not paginas or not campos:
+        return []
+    return extraer(paginas, tipo, campos, config, registrar)

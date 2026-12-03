@@ -248,6 +248,21 @@ class Documento(models.Model):
     motivo = models.TextField(blank=True)
     varios_documentos = models.BooleanField(default=False)
 
+    # Corrección del gestor. No toca lo detectado y sobrevive a los reprocesos.
+    tipo_corregido = models.BooleanField(default=False)
+    tipo_manual = models.ForeignKey(
+        "configuracion.TipoDocumento",
+        models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="documentos_corregidos",
+    )
+    tipo_manual_nombre = models.CharField(max_length=200, blank=True)
+    corregido_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    corregido = models.DateTimeField(null=True, blank=True)
+
     class Meta:
         ordering = ["fichero", "pagina_inicio"]
         constraints = [
@@ -273,6 +288,18 @@ class Documento(models.Model):
         if self.pagina_inicio is not None:
             paginas = paginas.filter(numero__range=(self.pagina_inicio, self.pagina_fin))
         return paginas
+
+    @property
+    def tipo_efectivo(self):
+        return self.tipo_manual if self.tipo_corregido else self.tipo
+
+    @property
+    def nombre_efectivo(self):
+        return self.tipo_manual_nombre if self.tipo_corregido else self.tipo_nombre
+
+    @property
+    def clasificado(self):
+        return self.tipo_corregido or self.estado == self.Estado.ANALIZADO
 
     @property
     def en_curso(self):
@@ -301,6 +328,35 @@ class ValorExtraido(models.Model):
         ordering = ["orden", "pk"]
         constraints = [
             models.UniqueConstraint(fields=["documento", "clave"], name="valor_clave_unica")
+        ]
+
+    def __str__(self):
+        return f"{self.etiqueta}: {self.valor}"
+
+
+class CorreccionValor(models.Model):
+    """Valor fijado por un gestor. Aparte de lo extraído, que cambia en cada reproceso."""
+
+    documento = models.ForeignKey(Documento, models.CASCADE, related_name="correcciones")
+    # Cada tipo tiene sus campos: al cambiar el tipo no se mezclan.
+    tipo_documento = models.ForeignKey(
+        "configuracion.TipoDocumento", models.PROTECT, related_name="correcciones"
+    )
+    clave = models.CharField(max_length=50)
+    etiqueta = models.CharField(max_length=100)
+    tipo = models.CharField(max_length=10)
+    valor = models.TextField(blank=True)
+    problema = models.TextField(blank=True)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, models.PROTECT, related_name="+")
+    fecha = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "corrección"
+        verbose_name_plural = "correcciones"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["documento", "tipo_documento", "clave"], name="correccion_unica"
+            )
         ]
 
     def __str__(self):

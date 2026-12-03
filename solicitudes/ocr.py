@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from django.conf import settings
@@ -57,6 +58,14 @@ def limpiar(texto):
 
 def numero_paginas(ruta):
     return _extraer("info", ruta)["paginas"]
+
+
+def imagen_pagina(ruta, numero):
+    """PNG de una página, para verla sin abrir el PDF en el navegador."""
+    with tempfile.TemporaryDirectory() as carpeta:
+        imagen = Path(carpeta) / "pagina.png"
+        _extraer("imagen", ruta, numero, imagen)
+        return imagen.read_bytes()
 
 
 def leer_pagina(ruta, numero, carpeta):

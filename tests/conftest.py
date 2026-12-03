@@ -2,7 +2,14 @@ import os
 
 import pytest
 
-from configuracion.models import TipoExpediente
+from configuracion import llm
+from configuracion.models import (
+    CampoDocumento,
+    ConfigLLM,
+    DocumentoEsperado,
+    TipoDocumento,
+    TipoExpediente,
+)
 from cuentas.models import ConfigLDAP, Usuario
 from solicitudes.models import Envio, Fichero, Solicitud
 
@@ -79,6 +86,38 @@ def config_ldap(db):
     c.clave = CLAVE
     c.save()
     return c
+
+
+@pytest.fixture
+def servidor(monkeypatch):
+    monkeypatch.setattr(llm, "ESPERAS", (0, 0))
+    from .test_llm_conexion import Servidor
+
+    s = Servidor()
+    yield s
+    s.http.shutdown()
+    s.http.server_close()
+
+
+@pytest.fixture
+def config(servidor, db):
+    c = ConfigLLM(pk=1, url=servidor.url, modelo="m", tiempo_maximo=2, concurrencia=1)
+    c.clave = "sk-x"
+    c.save()
+    return c
+
+
+@pytest.fixture
+def dni(tipo):
+    dni = TipoDocumento.objects.create(nombre="DNI", descripcion="Documento de identidad")
+    for i, (clave, t) in enumerate((("nif", "nif"), ("caducidad", "fecha"))):
+        CampoDocumento.objects.create(
+            tipo_documento=dni, clave=clave, etiqueta=clave.title(), tipo=t, orden=i
+        )
+    DocumentoEsperado.objects.create(
+        tipo_expediente=tipo, tipo_documento=dni, descripcion="De quien solicita"
+    )
+    return dni
 
 
 def pytest_collection_modifyitems(config, items):

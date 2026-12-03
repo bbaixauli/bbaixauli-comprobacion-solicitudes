@@ -100,12 +100,12 @@ def _leer(fichero):
 
 
 def preparar_analisis(documento):
-    """Descarta el análisis anterior, incluso si está en curso."""
+    """Descarta el análisis anterior, incluso si está en curso. Conserva las correcciones."""
     with transaction.atomic():
-        Documento.objects.filter(pk=documento.pk).update(
-            estado=Documento.Estado.PENDIENTE,
-            analisis=None,
-            error="",
+        consulta = Documento.objects.filter(pk=documento.pk)
+        consulta.update(estado=Documento.Estado.PENDIENTE, analisis=None, error="")
+        # Con el tipo corregido no se vuelve a clasificar: se conserva lo que se detectó.
+        consulta.filter(tipo_corregido=False).update(
             tipo=None,
             tipo_nombre="",
             confianza="",
@@ -128,28 +128,30 @@ def analizar_documento(documento_id):
     )
     solicitud = documento.fichero.envio.solicitud
     cambios, valores = {}, []
+
+    def registrar(llamada):
+        LlamadaLLM.objects.create(documento_id=documento_id, **vars(llamada))
+
     try:
         config = ConfigLLM.actual()
         if config is None:
             raise llm.LLMNoDisponible("El LLM no está configurado")
-        esperados = solicitud.tipo.esperados.select_related("tipo_documento")
-        r = analisis.analizar(
-            [(p.numero, p.texto) for p in documento.paginas()],
-            esperados,
-            config,
-            lambda llamada: LlamadaLLM.objects.create(documento_id=documento_id, **vars(llamada)),
-        )
-        valores = [ValorExtraido(documento=documento, **vars(v)) for v in r.valores]
-        cambios = {
-            "estado": E.ANALIZADO,
-            "modelo": config.modelo,
-            "tipo": r.tipo,
-            "tipo_nombre": r.tipo.nombre if r.tipo else "",
-            "confianza": r.confianza,
-            "motivo": r.motivo,
-            "varios_documentos": r.varios_documentos,
-            "analizado": timezone.now(),
-        }
+        paginas = [(p.numero, p.texto) for p in documento.paginas()]
+        cambios = {"estado": E.ANALIZADO, "modelo": config.modelo, "analizado": timezone.now()}
+        if documento.tipo_corregido:
+            extraidos = _extraer_corregido(documento, paginas, config, registrar)
+        else:
+            esperados = solicitud.tipo.esperados.select_related("tipo_documento")
+            r = analisis.analizar(paginas, esperados, config, registrar)
+            extraidos = r.valores
+            cambios |= {
+                "tipo": r.tipo,
+                "tipo_nombre": r.tipo.nombre if r.tipo else "",
+                "confianza": r.confianza,
+                "motivo": r.motivo,
+                "varios_documentos": r.varios_documentos,
+            }
+        valores = [ValorExtraido(documento=documento, **vars(v)) for v in extraidos]
     except llm.LLMNoDisponible as e:
         cambios = {"estado": E.ERROR, "error": str(e)}
     except Exception:
@@ -163,6 +165,12 @@ def analizar_documento(documento_id):
         cambios = {"estado": E.ERROR, "error": "Error interno al guardar el análisis"}
         _guardar(documento_id, token, cambios, [])
     solicitud.recalcular_estado()
+
+
+def _extraer_corregido(documento, paginas, config, registrar):
+    if documento.tipo_manual:
+        return analisis.extraer_tipo(paginas, documento.tipo_manual, config, registrar)
+    return []
 
 
 def _guardar(documento_id, token, cambios, valores):
