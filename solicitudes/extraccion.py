@@ -1,8 +1,9 @@
-"""Lee un PDF no confiable. Se ejecuta como subproceso, sin Django ni acceso a secretos.
+"""Lee un PDF o imagen no confiable. Se ejecuta como subproceso, sin Django ni acceso a secretos.
 
     python -m solicitudes.extraccion info FICHERO
     python -m solicitudes.extraccion pagina FICHERO NUMERO IMAGEN
     python -m solicitudes.extraccion imagen FICHERO NUMERO IMAGEN
+    python -m solicitudes.extraccion girar IMAGEN GRADOS DESTINO
 
 Escribe JSON en la salida estándar. Con «pagina», genera IMAGEN si hace falta OCR.
 """
@@ -13,6 +14,9 @@ import sys
 
 import pypdfium2 as pdfium
 import pypdfium2.raw as c
+
+from solicitudes import imagenes
+from solicitudes.formatos import BYTES, detectar
 
 MEMORIA = 3 * 1024**3
 PPP = 300
@@ -114,14 +118,27 @@ def ver_pagina(ruta, numero, imagen):
 
 def main(args):
     resource.setrlimit(resource.RLIMIT_AS, (MEMORIA, MEMORIA))
+    orden, ruta = args[0], args[1]
     try:
-        if args[0] == "info":
-            resultado = {"paginas": len(abrir(args[1]))}
-        elif args[0] == "imagen":
-            resultado = ver_pagina(args[1], int(args[2]), args[3])
+        if orden == "girar":
+            imagenes.girar(ruta, int(args[2]), args[3])
+            resultado = {}
         else:
-            resultado = leer_pagina(args[1], int(args[2]), args[3])
-    except ErrorPDF as e:
+            with open(ruta, "rb") as f:
+                formato = detectar(f.read(BYTES))
+            es_imagen = formato not in ("", "pdf")
+            if orden == "info":
+                total = imagenes.numero_paginas(ruta, formato) if es_imagen else len(abrir(ruta))
+                resultado = {"paginas": total}
+            elif es_imagen:
+                dibujar_imagen = imagenes.para_visor if orden == "imagen" else imagenes.para_ocr
+                dibujar_imagen(ruta, formato, int(args[2]), args[3])
+                resultado = {"texto": "", "ocr": True, "imagen": True}
+            elif orden == "imagen":
+                resultado = ver_pagina(ruta, int(args[2]), args[3])
+            else:
+                resultado = leer_pagina(ruta, int(args[2]), args[3])
+    except (ErrorPDF, imagenes.ErrorImagen) as e:
         resultado = {"error": str(e)}
     # ASCII: los caracteres problemáticos (sustitutos sueltos) llegan escapados.
     print(json.dumps(resultado))

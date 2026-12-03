@@ -152,7 +152,7 @@ def test_memoria_limitada():
     codigo = (
         "import sys, solicitudes.extraccion as e\n"
         "e.abrir = lambda ruta: bytearray(4 * 1024**3)\n"
-        "e.main(['info', 'x'])"
+        "e.main(['info', e.__file__])"
     )
     r = subprocess.run([sys.executable, "-c", codigo], capture_output=True, text=True)  # noqa: S603
     assert "MemoryError" in r.stderr

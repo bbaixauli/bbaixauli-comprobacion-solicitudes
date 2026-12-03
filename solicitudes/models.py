@@ -6,6 +6,8 @@ from django.db import models, transaction
 from django.db.models import F, Q
 from django.db.models.functions import Substr
 
+from .formatos import BYTES, detectar
+
 PATRON_NUMERO = r"^[0-9]{4}-[0-9]{6}-[0-9]{6}$"
 PATRON_SHA256 = r"^[0-9a-f]{64}$"
 
@@ -179,6 +181,8 @@ class Fichero(models.Model):
     # Vacíos si el fichero estaba dañado dentro del ZIP.
     archivo = models.FileField(upload_to=ruta_fichero, blank=True)
     sha256 = models.CharField(max_length=64, blank=True)
+    # Vacío si no se admite. Ver formatos.py.
+    formato = models.CharField(max_length=5, blank=True)
     duplicado_de = models.ForeignKey(
         "self", models.SET_NULL, null=True, blank=True, related_name="duplicados"
     )
@@ -198,6 +202,22 @@ class Fichero(models.Model):
 
     def __str__(self):
         return self.ruta_original
+
+    @property
+    def se_puede_reintentar(self):
+        """Lo que falló, y lo que se recibió antes de admitir su formato."""
+        if not self.archivo:
+            return False
+        if self.estado == self.Estado.NO_PROCESADO:
+            return bool(self.detectar_formato())
+        return self.estado == self.Estado.ERROR
+
+    def detectar_formato(self):
+        try:
+            with self.archivo.open() as f:
+                return detectar(f.read(BYTES))
+        except OSError:
+            return ""
 
 
 class Pagina(models.Model):

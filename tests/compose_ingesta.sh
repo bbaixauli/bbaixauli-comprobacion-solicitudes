@@ -5,6 +5,8 @@ docker compose exec -T -d web python -m tests.llm_simulado
 docker compose exec -T web python - <<'PY'
 import io, zipfile, django
 from PIL import Image, ImageDraw, ImageFont
+from pillow_heif import register_heif_opener
+register_heif_opener()
 import os
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 django.setup()
@@ -18,6 +20,10 @@ im = Image.new("L", (1654, 2339), 255)
 ImageDraw.Draw(im).text((150, 200), "SOLICITUD DE AYUDA", fill=0, font=ImageFont.load_default(70))
 pdf = io.BytesIO()
 im.save(pdf, "PDF", resolution=200)
+jpeg, heic = io.BytesIO(), io.BytesIO()
+im.rotate(90, expand=True).save(jpeg, "JPEG")
+im.convert("RGB").save(heic, "HEIF")
+contenidos = [pdf.getvalue(), pdf.getvalue() + b"\n", jpeg.getvalue(), heic.getvalue()]
 tipo = TipoExpediente.objects.create(codigo="001234", nombre="Prueba")
 doc = TipoDocumento.objects.create(nombre="Solicitud")
 CampoDocumento.objects.create(tipo_documento=doc, clave="titulo", etiqueta="Título")
@@ -30,7 +36,8 @@ for i in range(3):
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w") as z:
         for j in range(4):
-            z.writestr(f"{j}.pdf", pdf.getvalue())
+            # Dos PDF, un JPEG girado y un HEIC, todos con el mismo texto.
+            z.writestr(f"{j}.bin", contenidos[j])
     ingestar_zip(b, f"2026-001234-00000{i}.zip", usuario)
 PY
 consulta() { docker compose exec -T db psql -U solicitudes -Atc "$1"; }
