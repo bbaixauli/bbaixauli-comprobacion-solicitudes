@@ -216,9 +216,12 @@ def test_subir_revisar_y_corregir(pagina, tmp_path, datos):
         pagina.evaluate("navigator.clipboard.writeText('')")
         if not con_permiso:  # como en una página sin HTTPS
             pagina.evaluate("() => { navigator.clipboard.writeText = () => Promise.reject(); }")
-        pagina.click("text=Copiar texto")
+        pagina.click("text=Copiar informe")
         pagina.wait_for_selector("#copiado:text-is('Copiado')")
-        assert pagina.evaluate("navigator.clipboard.readText()") == "Informe editado"
+        copiado = pagina.evaluate("navigator.clipboard.readText()").replace("\r\n", "\n")
+        assert copiado.startswith("DOCUMENTACIÓN DEL EXPEDIENTE 2026-001234-000001")
+        assert "padrón".casefold() in copiado.casefold() and "b.pdf (indicado por" in copiado
+        assert copiado.endswith("\n\nInforme editado")
     servidor.http.shutdown()
     servidor.http.server_close()
 

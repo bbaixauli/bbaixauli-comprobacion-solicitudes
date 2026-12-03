@@ -8,14 +8,27 @@
 {% if otros|length > 1 %}<p>Versiones: {% for o in otros %}<a href="{% url 'informe' o.pk %}">{{ o.version }}</a> {% endfor %}</p>{% endif %}
 {% if informe.error %}<p class="aviso error">{{ informe.error }}</p>{% endif %}
 {% if desactualizado %}<p class="aviso">Los datos de la solicitud han cambiado desde este informe. Puedes generar otro.</p>{% endif %}
-{% if no_mencionados %}<p class="aviso error">El informe no menciona documentación obligatoria que falta: {{ no_mencionados|join:", " }}. Revísalo.</p>{% endif %}
+{% if sin_respaldo %}<div class="aviso error" role="alert">El texto contiene datos que no figuran en la información utilizada. Compruébalos:
+  <ul>{% for x in sin_respaldo %}<li>{{ x }}</li>{% endfor %}</ul></div>{% endif %}
 {% if informe.en_curso %}<p>Se está generando. La página se actualizará sola.</p>
 {% elif informe.estado == "error" %}<form method="post" action="{% url 'reintentar_informe' informe.pk %}">{% csrf_token %}<button>Reintentar</button></form>
 {% else %}
+<h2>Documentación</h2>
+<p><small>Según los datos revisados; no la redacta el modelo ni se puede editar. Se incluye al copiar.</small></p>
+<div class="tabla"><table>
+  <thead><tr><th>Documento</th><th>Obligatorio</th><th>Aportado</th></tr></thead>
+  <tbody>{% for e in tabla %}<tr><td>{{ e.tipo }}</td><td>{{ e.obligatorio|yesno:"Sí,No" }}</td>
+    <td>{% for d in e.documentos %}<div>{{ d.nombre }} <small>({{ d.origen }})</small></div>{% empty %}{% if e.falta %}<strong class="errorlist">Falta</strong>{% else %}No aportado{% endif %}{% endfor %}</td></tr>
+  {% empty %}<tr><td colspan="3">Sin documentos esperados.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% if informe.datos.no_reconocidos %}<h3>Documentos sin tipo reconocido</h3><ul>{% for d in informe.datos.no_reconocidos %}<li>{{ d.nombre }}</li>{% endfor %}</ul>{% endif %}
+{% if informe.datos.sin_analizar %}<h3>Sin analizar</h3><ul>{% for x in informe.datos.sin_analizar %}<li>{{ x.nombre }}{% if x.motivo %}: {{ x.motivo }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+<textarea id="tabla-texto" hidden readonly>{{ tabla_texto }}</textarea>
+<h2>Texto</h2>
 <form method="post" class="ficha ancha">{% csrf_token %}
   {{ form.as_p }}
   <button class="boton">Guardar cambios</button>
-  <button type="button" data-copiar="id_texto">Copiar texto</button> <span id="copiado" role="status"></span>
+  <button type="button" data-copiar="tabla-texto id_texto">Copiar informe</button> <span id="copiado" role="status"></span>
 </form>
 {% if informe.editado_por %}<p>Editado por {{ informe.editado_por }} el {{ informe.editado|date:"d/m/Y H:i" }}.</p>
 <details><summary>Texto generado originalmente</summary><pre>{{ informe.texto_generado }}</pre></details>{% endif %}
