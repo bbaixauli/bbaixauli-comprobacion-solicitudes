@@ -27,7 +27,7 @@ main.ancho { max-width: 100rem; }
 .visor img { width: 100%; border: 1px solid #d5dae1; background: #fff; }
 .campo { margin-bottom: 1rem; }
 .campo > label { display: block; font-weight: 600; }
-.campo > input { box-sizing: border-box; width: 100%; padding: .4rem; font: inherit; }
+.campo > input, .campo > textarea { box-sizing: border-box; width: 100%; padding: .4rem; font: inherit; }
 .campo p { margin: .2rem 0; overflow-wrap: anywhere; }
 .datos { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .1rem .75rem; }
 .datos dt { font-weight: 600; }

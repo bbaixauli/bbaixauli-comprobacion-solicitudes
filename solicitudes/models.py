@@ -311,7 +311,7 @@ class ValorExtraido(models.Model):
 
     documento = models.ForeignKey(Documento, models.CASCADE, related_name="valores")
     clave = models.CharField(max_length=50)
-    etiqueta = models.CharField(max_length=100)
+    etiqueta = models.CharField(max_length=500)
     tipo = models.CharField(max_length=10)
     orden = models.PositiveSmallIntegerField(default=0)
     literal = models.TextField("texto en el documento", blank=True)
@@ -343,7 +343,7 @@ class CorreccionValor(models.Model):
         "configuracion.TipoDocumento", models.PROTECT, related_name="correcciones"
     )
     clave = models.CharField(max_length=50)
-    etiqueta = models.CharField(max_length=100)
+    etiqueta = models.CharField(max_length=500)
     tipo = models.CharField(max_length=10)
     valor = models.TextField(blank=True)
     problema = models.TextField(blank=True)

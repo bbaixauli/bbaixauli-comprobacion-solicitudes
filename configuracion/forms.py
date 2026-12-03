@@ -52,8 +52,11 @@ class ClonarForm(forms.ModelForm):
 class TipoDocumentoForm(forms.ModelForm):
     class Meta:
         model = TipoDocumento
-        fields = ["nombre", "descripcion"]
-        widgets = {"descripcion": forms.Textarea(attrs={"rows": 3})}
+        fields = ["nombre", "descripcion", "generar_resumen", "pregunta"]
+        widgets = {
+            "descripcion": forms.Textarea(attrs={"rows": 3}),
+            "pregunta": forms.Textarea(attrs={"rows": 2}),
+        }
 
 
 class ConfigLLMForm(FormularioConSecreto):

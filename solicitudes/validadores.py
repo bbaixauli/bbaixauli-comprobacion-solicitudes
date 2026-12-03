@@ -134,8 +134,12 @@ def si_no(texto):
     raise ValorInvalido("No es sí o no")
 
 
-def texto(valor):
+def parrafo(valor):
     return " ".join(valor.split())
+
+
+def texto(valor):
+    return parrafo(valor)
 
 
 VALIDADORES = {
@@ -146,4 +150,6 @@ VALIDADORES = {
     "si_no": si_no,
     "nif": nif,
     "iban": iban,
+    "resumen": parrafo,
+    "respuesta": parrafo,
 }
