@@ -87,7 +87,7 @@ def detalle(request, numero):
     solicitud = get_object_or_404(
         Solicitud.objects.visibles_para(request.user).select_related("tipo"), numero=numero
     )
-    envios = solicitud.envios.select_related("usuario")
+    envios = solicitud.envios.select_related("usuario", "token")
     version = request.GET.get("version", "")
     if version.isascii() and version.isdigit() and len(version) < 9:
         envio = get_object_or_404(envios, version=int(version))

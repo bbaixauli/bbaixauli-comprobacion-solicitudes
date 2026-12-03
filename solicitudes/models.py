@@ -158,7 +158,13 @@ class Envio(Recuperable):
     nombre_original = models.CharField(max_length=255)
     archivo = models.FileField(upload_to=ruta_envio)
     sha256 = models.CharField(max_length=64)
-    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, models.PROTECT, related_name="envios")
+    # De una persona o de un token de la API: exactamente uno.
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, models.PROTECT, null=True, blank=True, related_name="envios"
+    )
+    token = models.ForeignKey(
+        "api.TokenAPI", models.PROTECT, null=True, blank=True, related_name="envios"
+    )
     recibido = models.DateTimeField(auto_now_add=True)
     estado = models.CharField(max_length=10, choices=Estado, default=Estado.PENDIENTE)
     error = models.TextField(blank=True)
@@ -170,12 +176,21 @@ class Envio(Recuperable):
             models.UniqueConstraint(fields=["solicitud", "version"], name="envio_version_unica"),
             models.CheckConstraint(condition=Q(version__gte=1), name="envio_version_positiva"),
             models.CheckConstraint(
+                condition=Q(usuario__isnull=False, token__isnull=True)
+                | Q(usuario__isnull=True, token__isnull=False),
+                name="envio_un_origen",
+            ),
+            models.CheckConstraint(
                 condition=Q(sha256__regex=PATRON_SHA256), name="envio_sha256_valido"
             ),
         ]
 
     def __str__(self):
         return f"{self.solicitud} v{self.version}"
+
+    @property
+    def origen(self):
+        return self.token or self.usuario
 
 
 class Fichero(Recuperable):

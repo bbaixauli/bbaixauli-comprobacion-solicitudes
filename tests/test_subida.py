@@ -54,6 +54,13 @@ def test_fichero_grande_no_impide_los_demas(gestor, tipo, monkeypatch):
     assert "supera el tamaño" in r
 
 
+def test_un_fichero_grande_no_estropea_los_anteriores(gestor, tipo):
+    LimitesSubida(pk=1, max_zip_mb=1).save()
+    grande = fichero("2026-001234-000009.zip", b"x" * 1_500_000)
+    r = subir(gestor, fichero(), grande, fichero("2026-001234-000002.zip")).content.decode()
+    assert r.count("recibido (aportación 1)") == 2 and "supera el tamaño" in r
+
+
 @pytest.mark.parametrize(("rol", "escribe"), [(None, False), ("", False), ("gestor", True)])
 def test_sin_acceso_no_se_escribe_en_disco(crear_usuario, monkeypatch, rol, escribe):
     from django.core.files import uploadhandler

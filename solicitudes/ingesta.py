@@ -27,6 +27,10 @@ NUMERO = re.compile(r"[0-9]{4}-[0-9]{6}-[0-9]{6}")
 IGNORADOS = {".ds_store", "thumbs.db", "desktop.ini"}
 
 
+# De un fichero dañado dentro de un ZIP.
+ERRORES_ZIP = (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError)
+
+
 class ErrorIngesta(Exception):
     """El mensaje se muestra al gestor."""
 
@@ -116,23 +120,44 @@ def _validar(archivo, numero):
     revisar_zip(archivo, limites)
 
 
-def ingestar_zip(archivo, nombre, usuario, sustituye=False, numero=None):
+def ingestar_zip(
+    archivo,
+    nombre,
+    usuario=None,
+    sustituye=False,
+    numero=None,
+    token=None,
+    request=None,
+    reutilizar=False,
+):
     """Valida y guarda un ZIP. La extracción y el OCR se hacen en segundo plano.
 
-    Por defecto añade a lo ya recibido. Sin `numero`, se obtiene del nombre.
+    Por defecto añade a lo ya recibido. Sin `numero`, se obtiene del nombre. Lo envía una persona
+    o un token de la API.
+
+    Con `reutilizar` devuelve (envío, si es nuevo): si ya se había recibido lo mismo, el que había.
     """
-    from .tasks import extraer_envio
+    from .tasks import encolar, extraer_envio
 
     numero = numero or numero_expediente(nombre)
     _validar(archivo, numero)
     sha = huella(archivo)
+    contenido = _huellas(archivo) if reutilizar and not sustituye else set()
 
-    envio = Envio(nombre_original=nombre[-255:], sha256=sha, usuario=usuario, sustituye=sustituye)
+    envio = Envio(
+        nombre_original=nombre[-255:],
+        sha256=sha,
+        usuario=usuario,
+        token=token,
+        sustituye=sustituye,
+    )
     try:
         with transaction.atomic():
             Solicitud.objects.get_or_create(numero=numero)
-            # El bloqueo evita dos envíos simultáneos con la misma versión.
+            # El bloqueo evita dos envíos simultáneos con la misma versión, o repetidos.
             solicitud = Solicitud.objects.select_for_update().get(numero=numero)
+            if reutilizar and (previo := _ya_recibido(solicitud, sha, contenido, sustituye)):
+                return previo, False
             ultima = solicitud.envios.aggregate(v=Max("version"))["v"] or 0
             envio.solicitud, envio.version = solicitud, ultima + 1
             envio.archivo.save("envio.zip", File(archivo), save=False)
@@ -142,17 +167,58 @@ def ingestar_zip(archivo, nombre, usuario, sustituye=False, numero=None):
             registrar(
                 "aportar documentación",
                 usuario,
+                request,
                 expediente=numero,
                 objeto=f"aportacion/{envio.version}",
                 detalle="sustituye" if sustituye else "añade",
+                nombre=str(token) if token else "",
             )
-            extraer_envio.defer(envio_id=envio.pk)
+            encolar(extraer_envio, envio, envio_id=envio.pk)
     except BaseException:
         if envio.archivo:
             envio.archivo.storage.delete(envio.archivo.name)
         raise
-    log.info("Envío %s de %s recibido por el usuario %s", envio.version, numero, usuario.pk)
-    return envio
+    log.info("Envío %s de %s recibido de %s", envio.version, numero, usuario or token)
+    return (envio, True) if reutilizar else envio
+
+
+def _huellas(archivo):
+    """Huellas de los ficheros del ZIP, o vacío si alguno no se puede leer."""
+    limites, r = LimitesSubida.actual(), set()
+    restante = limites.max_descomprimido_mb * MB
+    try:
+        entradas = revisar_zip(archivo, limites)
+        with zipfile.ZipFile(archivo) as z:
+            for _, info in entradas:
+                h = hashlib.sha256()
+                with z.open(info) as f:
+                    while bloque := f.read(BLOQUE):
+                        restante -= len(bloque)
+                        if restante < 0:
+                            return set()
+                        h.update(bloque)
+                r.add(h.hexdigest())
+    except ERRORES_ZIP:
+        return set()
+    return r
+
+
+def _ya_recibido(solicitud, sha, contenido, sustituye):
+    """Envío vigente con lo mismo: el mismo ZIP o, al añadir, los mismos ficheros."""
+    vigentes = solicitud.vigentes()
+    iguales = [e for e in vigentes if e.sha256 == sha]
+    if sustituye:
+        # Solo si ya es lo único que cuenta: si no, sustituir sí cambia algo.
+        return iguales[0] if iguales and len(vigentes) == 1 else None
+    if iguales:
+        return iguales[-1]
+    # Un ZIP generado de nuevo con los mismos ficheros cambia de huella.
+    recibidos = set(
+        Fichero.objects.filter(envio__in=vigentes)
+        .exclude(estado=Fichero.Estado.ERROR)
+        .values_list("sha256", flat=True)
+    )
+    return vigentes[-1] if contenido and contenido <= recibidos else None
 
 
 def _es_zip(subido):
@@ -219,9 +285,7 @@ def extraer(envio):
                     creados.append(fichero)
                     try:
                         restante -= _extraer_uno(z, info, fichero, restante)
-                    except (
-                        zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError,
-                    ):  # fmt: skip
+                    except ERRORES_ZIP:
                         fichero.estado = Fichero.Estado.ERROR
                         fichero.error = "El fichero está dañado dentro del ZIP"
                     fichero.save()

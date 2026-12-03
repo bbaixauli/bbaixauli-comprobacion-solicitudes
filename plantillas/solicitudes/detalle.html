@@ -55,7 +55,7 @@
 <div class="tabla"><table>
   <thead><tr><th>N.º</th><th>Recibida</th><th>Contenido</th><th>Por</th><th>Estado</th></tr></thead>
   <tbody>{% for e in envios %}<tr>
-    <td><a href="?version={{ e.version }}">{{ e.version }}</a></td><td>{{ e.recibido|date:"d/m/Y H:i" }}</td><td>{{ e.nombre_original }}</td><td>{{ e.usuario }}</td>
+    <td><a href="?version={{ e.version }}">{{ e.version }}</a></td><td>{{ e.recibido|date:"d/m/Y H:i" }}</td><td>{{ e.nombre_original }}</td><td>{{ e.origen }}</td>
     <td>{% if e.error %}<span class="errorlist">{{ e.error }}</span>{% elif e in revision.envios %}{% if e.sustituye %}Vigente, sustituye a las anteriores{% else %}Vigente{% endif %}{% elif e.version > envio.version %}Posterior{% else %}Sustituida{% endif %}</td>
   </tr>{% endfor %}</tbody>
 </table></div>

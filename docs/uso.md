@@ -49,6 +49,9 @@ El **prompt del informe** admite variables:
 | `{{no_reconocidos}}`, `{{sin_analizar}}` | El resto |
 | `{{informacion}}` | Todo lo anterior; se añade si no usas ninguna de datos |
 
+### API
+En **API** se activa la entrada automática y se crean los [tokens](api.md#tokens). Está desactivada hasta que se active.
+
 ### Conservación
 En **Conservación** está el plazo por defecto; cada tipo puede usar ese, uno propio o no borrar nunca. Cuenta desde la última aportación. **Sin plazo no se borra nada.** El borrado es diario y definitivo; si un cambio fuera a borrar solicitudes ya, pide confirmación. Una solicitud se puede **retener** desde su página.
 

@@ -39,6 +39,8 @@ Dos pruebas obligan a completar listas al añadir una URL: la matriz de permisos
 | `cuentas` | Usuarios, Active Directory, roles, cifrado y límite de intentos |
 | `configuracion` | Tipos de expediente y documento, LLM, límites y variables de los prompts |
 | `solicitudes` | Ingesta, OCR, análisis, revisión e informes |
+| `api` | Entrada automática y sus tokens |
+| `cliente` | Guion que envía los ZIP de una carpeta |
 | `auditoria` | Registro de actividad |
 | `operacion` | Estado, recuperación de tareas y conservación |
 | `desplegar` | Guiones de instalación y copias |

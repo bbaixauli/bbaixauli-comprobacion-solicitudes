@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load static %}
+{% block contenido %}
+<p><a href="{% url 'tokens' %}">← Tokens</a></p>
+{% if clave %}
+<h1>Token «{{ token.nombre }}» creado</h1>
+<p class="aviso error">Cópialo ahora: no se volverá a mostrar. Guárdalo en el almacén de credenciales del proceso que lo usará.</p>
+<p><input id="clave" value="{{ clave }}" readonly size="60" aria-label="Token"> <button type="button" data-copiar="clave">Copiar</button> <span id="copiado" role="status"></span></p>
+<script src="{% static 'copiar.js' %}" defer></script>
+{% else %}
+<h1>Nuevo token</h1>
+<form method="post" class="ficha" autocomplete="off">{% csrf_token %}
+  {{ form.as_p }}
+  <button class="boton">Crear</button>
+</form>
+{% endif %}
+{% endblock %}

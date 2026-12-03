@@ -30,12 +30,16 @@ ACCIONES = {
     "conservacion": (None, "configurar conservación"),
     "retener": (None, "cambiar retención"),
     "recuperar": (None, "recuperar tareas"),
+    "tokens": (None, "configurar API"),
+    "token_nuevo": (None, "crear token"),
+    "token_revocar": (None, "revocar token"),
     "auditoria": ("consultar auditoría", None),
 }
 # Listados y formularios vacíos, o lo que se registra en otro sitio: el acceso, con señales, y
-# las aportaciones, en la ingesta (valen también para la entrada automática).
+# las aportaciones y la API, en su código (no hay usuario).
 SIN_REGISTRO = {
     "inicio", "subir", "aportar", "entrar", "salir", "salud", "expedientes", "documentos", "estado",
+    "api_envios", "api_envio",
 }  # fmt: skip
 # Consultas repetidas en poco tiempo (recargas, páginas de un visor) se registran una vez.
 REPETICION_MINUTOS = 10
