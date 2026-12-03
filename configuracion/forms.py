@@ -85,12 +85,13 @@ class TipoDocumentoForm(forms.ModelForm):
 
 
 class ConfigLLMForm(FormularioConSecreto):
-    DESTINO = {"url", "ca_pem"}
+    DESTINO = {"url", "ca_pem", "ca_sistema", "tls_estricto", "proxy_modo", "proxy_url"}
 
     class Meta:
         model = ConfigLLM
         fields = [
-            "url", "clave", "ca_pem", "modelo", "formato", "max_caracteres", "max_salida",
+            "url", "clave", "ca_pem", "ca_sistema", "tls_estricto", "proxy_modo", "proxy_url",
+            "modelo", "formato", "max_caracteres", "max_salida",
             "vision", "max_imagenes", "lado_imagen",
             "tiempo_maximo", "concurrencia",
         ]  # fmt: skip

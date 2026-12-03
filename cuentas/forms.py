@@ -34,7 +34,7 @@ class AccesoForm(AuthenticationForm):
 
 
 class ConfigLDAPForm(FormularioConSecreto):
-    DESTINO = {"servidor", "puerto", "cifrado", "ca_pem", "usuario_enlace"}
+    DESTINO = {"servidor", "puerto", "cifrado", "ca_pem", "ca_sistema", "usuario_enlace"}
 
     usuario_prueba = forms.CharField(
         label="Usuario de prueba", required=False, help_text="Solo para «Probar conexión»."
@@ -43,7 +43,8 @@ class ConfigLDAPForm(FormularioConSecreto):
     class Meta:
         model = ConfigLDAP
         fields = [
-            "activo", "servidor", "puerto", "cifrado", "ca_pem", "base_dn", "usuario_enlace",
+            "activo", "servidor", "puerto", "cifrado", "ca_pem", "ca_sistema", "base_dn",
+            "usuario_enlace",
             "clave", "grupo_gestores", "grupo_admins", "tiempo_maximo",
         ]  # fmt: skip
 

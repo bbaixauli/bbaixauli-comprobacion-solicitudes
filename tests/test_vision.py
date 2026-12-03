@@ -403,7 +403,8 @@ def test_el_numero_de_la_prueba_cambia(config, servidor):
 
 def test_se_configura_en_la_administracion(admin, config, servidor):
     datos = {
-        "url": servidor.url, "modelo": "m", "formato": "esquema", "max_caracteres": 40000,
+        "url": servidor.url, "modelo": "m", "proxy_modo": "entorno", "ca_sistema": "on",
+        "tls_estricto": "on", "formato": "esquema", "max_caracteres": 40000,
         "max_salida": 4000, "tiempo_maximo": 5, "concurrencia": 2, "vision": "ocr",
         "max_imagenes": 3, "lado_imagen": 800, "guardar": "",
     }  # fmt: skip

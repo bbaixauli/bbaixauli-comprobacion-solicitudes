@@ -63,6 +63,11 @@ class ConfigLDAP(ModeloConSecreto):
         blank=True,
         help_text="Vacío: se usan las CA del sistema.",
     )
+    ca_sistema = models.BooleanField(
+        "confiar también en las CA del sistema",
+        default=True,
+        help_text="Solo con una CA propia. Si no, se confía únicamente en ella.",
+    )
     base_dn = models.CharField("DN base de usuarios", max_length=500)
     usuario_enlace = models.CharField(
         "usuario de enlace", max_length=500, help_text="DN o usuario@dominio, de solo lectura."

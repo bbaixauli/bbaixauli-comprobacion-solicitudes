@@ -39,6 +39,9 @@ class FormularioConSecreto(forms.ModelForm):
 
     def clean(self):
         datos = super().clean()
+        # El diagnóstico no envía la clave, así que no hace falta.
+        if "diagnosticar" in self.data:
+            return datos
         if not datos.get("clave"):
             if not self.instance.clave_cifrada:
                 self.add_error("clave", "La contraseña es obligatoria.")

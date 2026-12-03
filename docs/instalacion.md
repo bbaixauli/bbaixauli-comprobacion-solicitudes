@@ -62,6 +62,13 @@ docker compose -f compose.yaml -f compose.https.yaml cp proxy:/data/caddy/pki/au
 
 `NOMBRE_HTTPS`, `PUERTO_HTTPS` y `PUERTO_HTTP` cambian el nombre y los puertos. Si ya usabas el Compose de desarrollo, la contraseña de su base de datos será otra: usa otro proyecto (`-p pruebas`) o borra sus volúmenes.
 
+## Redes con proxy o CA propia
+En **LLM** y **Active Directory**, **Diagnosticar** indica, sin enviar la clave ni guardar nada, si se encuentra el servidor, si conecta, por qué proxy, y qué certificados presenta. Se ejecuta desde el contenedor `web`; `worker-llm` debe tener la misma red.
+- **CA propia**: pega su certificado **raíz** en PEM, y los intermedios si el servidor no los envía. Confirma la huella con quien gestione la CA: no des por bueno el que presenta el servidor. Por defecto se suma a las CA del sistema.
+- **Proxy del LLM**: el del entorno (`HTTPS_PROXY`, `NO_PROXY`), ninguno o uno indicado. Con usuario y contraseña solo puede venir del entorno. Docker puede añadirlo desde `~/.docker/config.json`. Si usas el entorno, defínelo igual en `web` y `worker-llm`, con `NO_PROXY=db,web,localhost,127.0.0.1`.
+- **Comprobación estricta**: Python 3.13 rechaza algunas CA antiguas que los navegadores aceptan. Se puede relajar si el diagnóstico lo aconseja; el certificado se comprueba siempre.
+- **`localhost`** en la URL es el propio contenedor.
+
 ## Active Directory
 Hacen falta el servidor, una cuenta de solo lectura, el DN base y los DN de los grupos de gestores y administradores. Si la CA es interna, su certificado en PEM.
 - Se admiten grupos anidados. El grupo principal de una cuenta no cuenta.

@@ -30,6 +30,7 @@ Con otro proyecto o ficheros de Compose, ambos guiones respetan `COMPOSE_PROJECT
 | Todo queda «Procesando» | **Estado**: ¿hay procesos? Arranca `worker` y `worker-llm` |
 | Documentos «Sin analizar» con error | El mensaje. Suele ser el LLM: **LLM → Probar conexión** y después «Analizar todo de nuevo» |
 | «Se ha interrumpido varias veces» | El elemento tumba el proceso tres veces, normalmente por memoria. Revisa los registros |
+| «No se puede conectar con el servidor» | El mensaje da la causa. **LLM** o **Active Directory → Diagnosticar** muestra red, proxy y certificados |
 | Nadie puede entrar | Usa la cuenta de emergencia y prueba la conexión en **Active Directory** |
 | «Demasiados intentos» | Se libera a los 15 minutos. Límites: 5 fallos por usuario y dirección, 20 por usuario y 50 por dirección |
 | «La CLAVE_MAESTRA no es la original» | Recupera la anterior o vuelve a escribir las contraseñas |

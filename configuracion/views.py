@@ -6,6 +6,7 @@ from django.db.models import Count, ProtectedError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_safe
 
+from config.tls import CANoValida
 from cuentas.permisos import solo_admin
 
 from . import llm
@@ -155,9 +156,15 @@ def documento_borrar(request, pk):
 @solo_admin
 @formulario
 def config_llm(request):
+    diagnostico = None
     form = ConfigLLMForm(request.POST or None, instance=ConfigLLM.actual())
     if request.method == "POST" and form.is_valid():
-        if "probar" in request.POST:
+        if "diagnosticar" in request.POST:
+            try:
+                diagnostico = llm.diagnosticar(form.instance)
+            except CANoValida as e:
+                messages.error(request, str(e))
+        elif "probar" in request.POST:
             try:
                 messages.success(request, llm.probar(form.instance))
             except llm.LLMNoDisponible as e:
@@ -167,7 +174,9 @@ def config_llm(request):
             messages.success(request, "Configuración guardada")
             return redirect("config_llm")
     return render(
-        request, "configuracion/simple.html", {"form": form, "titulo": "LLM", "probar": True}
+        request,
+        "configuracion/simple.html",
+        {"form": form, "titulo": "LLM", "probar": True, "diagnostico": diagnostico},
     )
 
 
