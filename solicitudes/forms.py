@@ -33,9 +33,11 @@ class ModoMixin(forms.Form):
 
 class AportarForm(ModoMixin):
     ficheros = CampoVariosFicheros(
-        label="Ficheros PDF o ZIP",
+        label="Ficheros PDF, imágenes o ZIP",
         allow_empty_file=True,  # el mensaje indica cuál
-        widget=VariosFicheros(attrs={"accept": ".zip,.pdf", "multiple": True}),
+        widget=VariosFicheros(
+            attrs={"accept": ".zip,.pdf,.jpg,.jpeg,.png,.tif,.tiff,.webp,.heic", "multiple": True}
+        ),
     )
     field_order = ["ficheros", "modo"]
 

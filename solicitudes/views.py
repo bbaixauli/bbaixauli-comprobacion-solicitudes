@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
-from . import informes, ocr
+from . import formatos, informes, ocr
 from .forms import AportarForm, FiltroForm, InformeForm, SubidaForm, TipoForm
 from .ingesta import ErrorIngesta, aportar, ingestar_zip, numero_expediente
 from .models import Documento, Fichero, Informe, Solicitud
@@ -157,9 +157,11 @@ def reintentar(request, pk):
     fichero = _fichero(request, pk)
     E = Fichero.Estado
     # Sin archivo no hay nada que reintentar: estaba dañado dentro del ZIP.
-    en_error = Fichero.objects.filter(pk=pk, estado=E.ERROR).exclude(archivo="")
+    reintentable = Fichero.objects.filter(pk=pk, estado__in=[E.ERROR, E.NO_PROCESADO])
     with transaction.atomic():
-        aceptado = en_error.update(estado=E.PENDIENTE)
+        aceptado = fichero.se_puede_reintentar and reintentable.update(
+            estado=E.PENDIENTE, formato=fichero.detectar_formato()
+        )
         if aceptado:
             procesar_fichero.defer(fichero_id=pk)
     if aceptado:
@@ -182,7 +184,7 @@ def pdf(request, pk):
             fichero.archivo.open(),
             as_attachment=True,
             filename=nombre,
-            content_type="application/pdf",
+            content_type=formatos.TIPOS.get(fichero.formato, "application/octet-stream"),
         )
     )
 

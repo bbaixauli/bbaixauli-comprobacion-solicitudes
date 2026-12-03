@@ -16,6 +16,7 @@ from django.db.models import Max
 
 from configuracion.models import LimitesSubida, TipoExpediente
 
+from . import formatos
 from .models import Envio, Fichero, Solicitud
 
 log = logging.getLogger(__name__)
@@ -150,11 +151,6 @@ def _es_zip(subido):
     return subido.name.lower().endswith(".zip")
 
 
-def es_admitido(cabecera):
-    """Si el contenido se puede procesar. De momento, PDF."""
-    return b"%PDF-" in cabecera
-
-
 def _empaquetar(sueltos, destino):
     usados = set()
     with zipfile.ZipFile(destino, "w", zipfile.ZIP_STORED) as z:
@@ -177,7 +173,7 @@ def aportar(solicitud, subidos, usuario, sustituye=False):
     sueltos = [s for s in subidos if not _es_zip(s)]
     for subido in sueltos:
         subido.seek(0)
-        if not es_admitido(subido.read(1024)):
+        if not formatos.detectar(subido.read(formatos.BYTES)):
             raise ErrorIngesta(f"{subido.name}: tipo de fichero no admitido")
     for subido in subidos:
         if _es_zip(subido):
@@ -242,12 +238,12 @@ def _extraer_uno(z, info, fichero, restante):
                 h.update(bloque)
                 temporal.write(bloque)
         temporal.seek(0)
-        cabecera = temporal.read(1024)
+        fichero.formato = formatos.detectar(temporal.read(formatos.BYTES))
         temporal.seek(0)
         fichero.sha256 = h.hexdigest()
         if original := _ya_aportado(fichero):
             fichero.estado, fichero.duplicado_de = Fichero.Estado.DUPLICADO, original
-        elif not es_admitido(cabecera):
+        elif not fichero.formato:
             fichero.estado = Fichero.Estado.NO_PROCESADO
         fichero.archivo.save("fichero", File(temporal), save=False)
     return escrito

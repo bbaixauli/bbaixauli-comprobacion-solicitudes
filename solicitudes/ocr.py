@@ -11,6 +11,8 @@ from django.conf import settings
 
 TIEMPO_LECTURA = 60
 TIEMPO_OCR = 180
+CONFIANZA_MINIMA = 60
+TEXTO_FIABLE = 60
 
 
 class ErrorLectura(Exception):
@@ -68,6 +70,39 @@ def imagen_pagina(ruta, numero):
         return imagen.read_bytes()
 
 
+def _reconocer(imagen, psm, *salida):
+    orden = ["tesseract", str(imagen), "-", "-l", settings.OCR_IDIOMAS, "--psm", str(psm), *salida]
+    return _ejecutar(orden, TIEMPO_OCR)
+
+
+def _fiable(imagen, psm):
+    """Letras y cifras reconocidas con seguridad."""
+    total = 0
+    for linea in _reconocer(imagen, psm, "tsv").splitlines()[1:]:
+        celdas = linea.split("\t")
+        if len(celdas) == 12 and float(celdas[10]) >= CONFIANZA_MINIMA:
+            total += sum(ch.isalnum() for ch in celdas[11])
+    return total
+
+
+def _enderezar(imagen):
+    """Imagen mejor orientada y modo de lectura.
+
+    Tesseract detecta el giro, pero no con poco texto, como en la foto de un DNI.
+    """
+    inicial = _fiable(imagen, 1)
+    if inicial >= TEXTO_FIABLE:
+        return imagen, 1
+    mejor = (inicial, imagen, 1)
+    for grados in (90, 180, 270):
+        girada = imagen.with_name(f"{imagen.stem}-{grados}.png")
+        _extraer("girar", imagen, grados, girada)
+        # Solo se cambia si mejora con claridad: sin texto, todo es ruido.
+        if (puntos := _fiable(girada, 3)) > mejor[0] * 1.2 + 3:
+            mejor = (puntos, girada, 3)
+    return mejor[1:]
+
+
 def leer_pagina(ruta, numero, carpeta):
     """Devuelve (texto nativo, texto de OCR o None si no hacía falta)."""
     imagen = Path(carpeta) / f"{numero}.png"
@@ -76,8 +111,10 @@ def leer_pagina(ruta, numero, carpeta):
         nativo, reconocido = limpiar(r["texto"]), None
         if r["ocr"]:
             # psm 1: detecta también la orientación de la página.
-            orden = ["tesseract", str(imagen), "-", "-l", settings.OCR_IDIOMAS, "--psm", "1"]
-            reconocido = limpiar(_ejecutar(orden, TIEMPO_OCR))
+            origen, psm = _enderezar(imagen) if r.get("imagen") else (imagen, 1)
+            reconocido = limpiar(_reconocer(origen, psm))
         return nativo, reconocido
     finally:
-        imagen.unlink(missing_ok=True)
+        for temporal in Path(carpeta).glob(f"{numero}*.png"):
+            if temporal.stem.split("-")[0] == str(numero):
+                temporal.unlink()

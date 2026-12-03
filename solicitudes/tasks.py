@@ -73,7 +73,7 @@ def _leer(fichero):
     fichero.num_paginas = ocr.numero_paginas(ruta)
     maximo = LimitesSubida.actual().max_paginas
     if fichero.num_paginas > maximo:
-        raise ocr.ErrorLectura(f"El PDF tiene más de {maximo} páginas")
+        raise ocr.ErrorLectura(f"El fichero tiene más de {maximo} páginas")
     fichero.paginas.all().delete()
     fallidas = []
     with tempfile.TemporaryDirectory() as carpeta:
