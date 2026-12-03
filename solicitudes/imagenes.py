@@ -7,9 +7,9 @@ from PIL import Image, ImageOps
 MAX_PIXELES_ORIGEN = 100_000_000
 MAX_PIXELES_OCR = 25_000_000
 MAX_LADO_VISOR = 1600
-# Por debajo, las letras de un documento fotografiado quedan pequeñas para el OCR.
-LADO_OCR = 2000
-MAX_AMPLIACION = 3
+# Solo se amplían las imágenes muy pequeñas: con letra ya legible, ampliar empeora el OCR.
+LADO_PEQUENO = 700
+AMPLIACION = 3
 
 
 class ErrorImagen(Exception):
@@ -67,7 +67,7 @@ def cargar(ruta, formato, numero):
 def para_ocr(ruta, formato, numero, destino):
     im = cargar(ruta, formato, numero).convert("L")
     escala = min(
-        max(1, min(MAX_AMPLIACION, LADO_OCR / max(im.size))),
+        AMPLIACION if max(im.size) < LADO_PEQUENO else 1,
         (MAX_PIXELES_OCR / (im.width * im.height)) ** 0.5,
     )
     if escala != 1:

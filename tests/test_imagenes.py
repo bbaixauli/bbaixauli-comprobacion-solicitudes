@@ -24,7 +24,8 @@ from .test_ingesta import NOMBRE, PDF, hacer_zip, ingestar_zip
 pytestmark = pytest.mark.django_db
 register_heif_opener()
 RUTA = "/solicitudes/2026-001234-000001/"
-CORTO = ["DNI 12345678Z", "CADUCIDAD 2030"]
+# Un NIF que leen bien las distintas versiones de Tesseract.
+CORTO = ["DNI 11111111H", "CADUCIDAD 2030"]
 
 
 def codificar(im, formato="PNG", **opciones):
@@ -137,7 +138,7 @@ def test_orientacion_exif(leer, orientacion):
 def test_girada_sin_exif(leer, grados, lineas):
     im = pdfs.imagen(lineas, 1200, 800, tam=60 if lineas is CORTO else 28)
     texto = leer(codificar(im.rotate(grados, expand=True, fillcolor=255), "JPEG"))
-    assert ("12345678Z" if lineas is CORTO else "SOLICITUD DE AYUDA") in texto
+    assert ("CADUCIDAD" if lineas is CORTO else "SOLICITUD DE AYUDA") in texto
 
 
 def test_poca_resolucion(leer):
@@ -145,6 +146,20 @@ def test_poca_resolucion(leer):
     im = documento().resize((250, 354), Image.Resampling.LANCZOS)
     texto = " ".join(leer(codificar(im, "JPEG", quality=95)).split())
     assert difflib.SequenceMatcher(None, " ".join(pdfs.PARRAFO), texto).ratio() > 0.8
+
+
+@pytest.mark.parametrize(
+    ("tamano", "esperado"),
+    [((250, 354), (750, 1062)), ((699, 500), (2097, 1500)), ((700, 500), (700, 500)),
+     ((1200, 800), (1200, 800)), ((10000, 5000), (7071, 3536))],
+)  # fmt: skip
+def test_tamano_para_el_ocr(tmp_path, tamano, esperado):
+    """Ampliar una imagen con letra legible empeora la lectura."""
+    ruta, destino = tmp_path / "a", tmp_path / "b.png"
+    ruta.write_bytes(codificar(Image.new("L", tamano)))
+    imagenes.para_ocr(ruta, "png", 1, destino)
+    with Image.open(destino) as im:
+        assert im.size == esperado
 
 
 def test_foto_en_color_con_fondo(leer):
@@ -338,7 +353,7 @@ def test_los_metadatos_no_llegan_al_llm(config, servidor, dni, procesar):
 def test_dni_fotografiado(config, servidor, dni, procesar, gestor):
     responder(
         servidor, clasificacion(f"d{dni.pk}"),
-        {"nif": CITA_NIF | {"valor": "12345678Z", "cita": "DNI 12345678Z"}, "caducidad": NADA},
+        {"nif": CITA_NIF | {"valor": "11111111H", "cita": "DNI 11111111H"}, "caducidad": NADA},
     )  # fmt: skip
     im = pdfs.imagen(CORTO, 1200, 800, tam=60).rotate(90, expand=True, fillcolor=255)
     f = procesar(dni__jpg=codificar(im, "JPEG"))["dni.jpg"]
@@ -346,7 +361,7 @@ def test_dni_fotografiado(config, servidor, dni, procesar, gestor):
     assert f.paginas.get().origen == "ocr"
     analizar_documento(f.documentos.get().pk)
     v = f.documentos.get().valores.get(clave="nif")
-    assert v.valor == "12345678Z" and v.cita_verificada
+    assert v.valor == "11111111H" and v.cita_verificada
     assert Solicitud.objects.get().estado == "revisable"
     assert gestor.get(f"/documentos/{f.documentos.get().pk}/").status_code == 200
 
