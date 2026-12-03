@@ -47,6 +47,7 @@ jobs:
         run: docker compose exec -T web sh -c 'test "$(id -u)" != 0 && touch /datos/prueba'
       - run: bash tests/compose_ingesta.sh
       - run: bash tests/compose_copia.sh
+      - run: bash tests/compose_api.sh http://localhost:8000
       - name: Entorno con HTTPS
         run: |
           docker compose down -v
@@ -55,6 +56,7 @@ jobs:
           docker compose -f compose.yaml -f compose.https.yaml cp proxy:/data/caddy/pki/authorities/local/root.crt ca.crt
           curl --fail --silent --cacert ca.crt https://localhost:8443/entrar/ -o /dev/null
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/)" = 308
+          COMPOSE_FILE=compose.yaml:compose.https.yaml bash tests/compose_api.sh https://localhost:8443 ca.crt
           if curl --silent http://localhost:8000/salud/; then exit 1; fi
       - if: failure()
         run: docker compose logs

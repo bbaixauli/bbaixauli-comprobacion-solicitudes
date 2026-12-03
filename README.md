@@ -4,7 +4,7 @@ Aplicación web para revisar la documentación de solicitudes administrativas. R
 
 ## Qué hace
 
-1. **Recibe** un ZIP cuyo nombre empieza por el número de expediente (`AAAA-TTTTTT-NNNNNN`), o ficheros sueltos añadidos a una solicitud: PDF, JPEG, PNG, TIFF, WebP y HEIC.
+1. **Recibe**, desde la web o por una API, un ZIP cuyo nombre empieza por el número de expediente (`AAAA-TTTTTT-NNNNNN`), o ficheros sueltos añadidos a una solicitud: PDF, JPEG, PNG, TIFF, WebP y HEIC.
 2. **Lee** el texto de cada página, con OCR en español y catalán cuando hace falta.
 3. **Clasifica** cada documento y **extrae** los campos definidos para su tipo, con página y cita. Opcionalmente, lo resume y responde a una pregunta.
 4. **Comprueba** con código, sin el modelo, que las citas existen, que los NIF, IBAN, fechas e importes son válidos y qué documentación obligatoria falta.
@@ -40,6 +40,7 @@ Para ver un expediente completo:
 |---|---|
 | [Uso](docs/uso.md) | Gestores y administradores |
 | [Instalación](docs/instalacion.md) | Quien despliega la aplicación |
+| [API](docs/api.md) | Quien envía documentación desde un proceso automático |
 | [Operación](docs/operacion.md) | Copias, restauración, incidencias y conservación |
 | [Desarrollo](docs/desarrollo.md) | Quien modifica el código |
 

@@ -45,6 +45,11 @@ MATRIZ = {
     "admin/estado/recuperar/": (302, 403, 403, 405),
     "admin/conservacion/": (302, 403, 403, 200),
     "admin/retener/<str:numero>/": (302, 403, 403, 405),
+    "api/v1/envios/": (403, 403, 403, 403),  # desactivada por defecto
+    "api/v1/envios/<int:pk>/": (403, 403, 403, 403),
+    "admin/tokens/": (302, 403, 403, 200),
+    "admin/tokens/nuevo/": (302, 403, 403, 200),
+    "admin/tokens/<int:pk>/revocar/": (302, 403, 403, 405),
     "admin/auditoria/": (302, 403, 403, 200),
     "admin/llm/": (302, 403, 403, 200),
     "admin/limites/": (302, 403, 403, 200),
@@ -79,6 +84,8 @@ def test_matriz(client, crear_usuario, crear_fichero, ruta, indice, rol):
             client.force_login(u, "cuentas.backends.ADBackend")
     fichero = crear_fichero(estado="no_procesado")
     pk = {
+        "api/": 1,
+        "admin/tokens/": 1,
         "admin/retener/": fichero.envio.solicitud.numero,
         "solicitudes/": fichero.envio.solicitud.numero,
         "ficheros/": fichero.pk,

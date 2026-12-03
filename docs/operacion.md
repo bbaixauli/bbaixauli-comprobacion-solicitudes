@@ -33,6 +33,7 @@ Con otro proyecto o ficheros de Compose, ambos guiones respetan `COMPOSE_PROJECT
 | Nadie puede entrar | Usa la cuenta de emergencia y prueba la conexión en **Active Directory** |
 | «Demasiados intentos» | Se libera a los 15 minutos. Límites: 5 fallos por usuario y dirección, 20 por usuario y 50 por dirección |
 | «La CLAVE_MAESTRA no es la original» | Recupera la anterior o vuelve a escribir las contraseñas |
+| Un proceso automático no puede enviar | **API**: ¿está activa?, ¿el token sigue vigente?, ¿admite esa dirección y ese tipo? **Auditoría** indica el motivo |
 | Errores de HTTPS en bucle | El proxy no envía `X-Forwarded-Proto`, o falta `PROXY_HTTPS=1` |
 
 ## Tareas interrumpidas

@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "configuracion",
     "solicitudes",
     "operacion",
+    "api",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -107,7 +108,8 @@ if os.environ.get("PROXY_HTTPS", "0") == "1":
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 NUM_PROXIES = int(os.environ.get("NUM_PROXIES", "0"))
 SECURE_SSL_REDIRECT = not DEBUG
-SECURE_REDIRECT_EXEMPT = [r"^salud/$"]
+# La API no se redirige: responde con un error (ver api/autenticacion.py).
+SECURE_REDIRECT_EXEMPT = [r"^salud/$", r"^api/"]
 SECURE_HSTS_SECONDS = int(os.environ.get("HSTS_SEGUNDOS", "0" if DEBUG else "31536000"))
 SECURE_HSTS_INCLUDE_SUBDOMAINS = False
 X_FRAME_OPTIONS = "DENY"

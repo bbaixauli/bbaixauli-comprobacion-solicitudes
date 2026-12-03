@@ -34,13 +34,15 @@ docker compose exec web python manage.py crear_cuenta_emergencia NOMBRE
 ```
 La cuenta local permite entrar si Active Directory no está disponible o mal configurado. Usa una contraseña larga y guárdala.
 
-Después, en la aplicación: **Active Directory**, **LLM**, **Límites** y **Conservación**.
+Después, en la aplicación: **Active Directory**, **LLM**, **Límites**, **Conservación** y, si hay entrada automática, **API**.
 
 ## Proxy
 Debe **fijar** estas cabeceras, descartando las que envíe el cliente, y admitir el tamaño máximo de ZIP configurado:
 - `X-Forwarded-Proto: https`
 - `X-Forwarded-For`: la dirección del cliente
 - `Host`: el nombre público
+
+Si se usa la API, es preferible que el proxy **rechace** `/api/` por HTTP en lugar de redirigirlo: un cliente que siga la redirección no notaría que su token ha viajado sin cifrar.
 
 Nadie debe llegar a `web` sin pasar por el proxy. Comprobación de estado: `/salud/`, que responde también por HTTP.
 

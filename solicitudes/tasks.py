@@ -15,6 +15,14 @@ from .models import Documento, Envio, Fichero, Informe, LlamadaLLM, Pagina, Valo
 from .vision import Vision
 
 log = logging.getLogger(__name__)
+PRIORIDAD_API = -10
+
+
+def encolar(tarea, envio, **argumentos):
+    """Lo que llega por la API espera a que se atienda lo que suben las personas."""
+    if envio.token_id:
+        tarea = tarea.configure(priority=PRIORIDAD_API)
+    tarea.defer(**argumentos)
 
 
 @app.task(queue="diagnostico")
@@ -34,7 +42,7 @@ def extraer_envio(envio_id):
         # transacción, la tarea podría empezar antes de que el fichero exista. Si se repite
         # la extracción, se vuelven a encolar los pendientes; procesar dos veces es inocuo.
         for fichero in envio.ficheros.filter(estado=Fichero.Estado.PENDIENTE):
-            procesar_fichero.defer(fichero_id=fichero.pk)
+            encolar(procesar_fichero, envio, fichero_id=fichero.pk)
     except ingesta.ErrorIngesta as e:
         _error(envio, str(e))
     except Exception:
@@ -63,7 +71,7 @@ def procesar_fichero(fichero_id):
     fichero.save(update_fields=["estado", "error", "num_paginas"])
     # También si ha fallado alguna página: se analiza lo que se ha podido leer.
     for documento in fichero.documentos.filter(estado=Documento.Estado.PENDIENTE):
-        analizar_documento.defer(documento_id=documento.pk)
+        encolar(analizar_documento, fichero.envio, documento_id=documento.pk)
     fichero.envio.solicitud.recalcular_estado()
 
 
@@ -256,7 +264,7 @@ def _separar(documento, token, inicios):
         nuevos = separacion.aplicar(documento.fichero, inicios, manual=False)
     # Después de confirmar: ver extraer_envio.
     for d in nuevos:
-        analizar_documento.defer(documento_id=d.pk)
+        encolar(analizar_documento, documento.fichero.envio, documento_id=d.pk)
 
 
 def _extraer_corregido(documento, paginas, config, registrar, vision):

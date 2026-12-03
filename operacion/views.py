@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 from procrastinate.contrib.django.models import ProcrastinateJob, ProcrastinateWorker
 
+from api.models import TokenAPI
 from cuentas.permisos import solo_admin
 from solicitudes.models import Documento, Envio, Fichero, Informe, LlamadaLLM, Solicitud
 
@@ -77,6 +78,11 @@ def estado(request):
                 media=Avg("duracion_ms"),
             ),
             "disco": _disco(),
+            "caducan": TokenAPI.objects.filter(
+                revocado=None,
+                caduca__gte=timezone.localdate(),
+                caduca__lte=timezone.localdate() + timedelta(days=30),
+            ),
             "vencen": sum(1 for _ in conservacion.vencidas(margen=30)),
         },
     )

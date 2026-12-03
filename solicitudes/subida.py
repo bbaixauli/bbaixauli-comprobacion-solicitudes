@@ -11,15 +11,28 @@ class LimiteUploadHandler(FileUploadHandler):
 
     def new_file(self, *args, **kwargs):
         super().new_file(*args, **kwargs)
-        usuario = getattr(self.request, "user", None)
-        if usuario is None or not usuario.is_authenticated or not usuario.es_gestor:
+        if not self._puede():
             raise SkipFile
         if not hasattr(self, "maximo"):
             self.maximo = LimitesSubida.actual().max_zip_mb * 1024 * 1024
             self.request.ficheros_grandes = []
         self.recibido = 0
+        # La API solo admite un fichero. Se descarta al llegar sus datos: hacerlo aquí cerraría
+        # también el primero.
+        self.sobra = hasattr(self, "visto") and hasattr(self.request, "token_api")
+        self.visto = True
+
+    def _puede(self):
+        # En la API el token ya se ha comprobado.
+        if getattr(self.request, "token_api", None) is not None:
+            return True
+        usuario = getattr(self.request, "user", None)
+        return usuario is not None and usuario.is_authenticated and usuario.es_gestor
 
     def receive_data_chunk(self, raw_data, start):
+        if self.sobra:
+            self.request.ficheros_de_mas = True
+            raise SkipFile
         self.recibido += len(raw_data)
         if self.recibido > self.maximo:
             self.request.ficheros_grandes.append(self.file_name)
