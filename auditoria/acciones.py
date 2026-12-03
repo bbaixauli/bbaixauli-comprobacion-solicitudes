@@ -13,6 +13,7 @@ ACCIONES = {
     "analizar_todo": (None, "analizar solicitud"),
     "corregir_tipo": (None, "corregir tipo"),
     "corregir_campos": (None, "corregir datos"),
+    "separar": (None, "separar documentos"),
     "reemplazar": (None, "reemplazar documento"),
     "generar": (None, "generar informe"),
     "reintentar_informe": (None, "reintentar informe"),

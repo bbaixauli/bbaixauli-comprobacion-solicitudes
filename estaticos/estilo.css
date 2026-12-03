@@ -32,3 +32,7 @@ main.ancho { max-width: 100rem; }
 .datos { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .1rem .75rem; }
 .datos dt { font-weight: 600; }
 .datos dd { margin: 0; overflow-wrap: anywhere; }
+.miniaturas { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.miniaturas label { display: flex; flex-direction: column; gap: .3rem; }
+.miniaturas img { width: 100%; height: auto; border: 1px solid #d5dae1; background: #fff; }
+.miniaturas label:has(:checked) img { outline: 3px solid #1f3a5f; }

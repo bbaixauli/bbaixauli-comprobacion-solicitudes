@@ -71,6 +71,8 @@ class Resultado:
     confianza: str = ""
     motivo: str = ""
     varios_documentos: bool = False
+    inicios: list[int] = field(default_factory=list)  # si hay que separar el fichero
+    aviso: str = ""
     valores: list[Valor] = field(default_factory=list)
 
 
@@ -155,11 +157,23 @@ def _mensajes(instrucciones, paginas, vision=None, con_imagen=()):
     ]
 
 
-def pedir(config, operacion, instrucciones, paginas, esquema, validar, registrar, vision=None):
+def pedir(
+    config,
+    operacion,
+    instrucciones,
+    paginas,
+    esquema,
+    validar,
+    registrar,
+    vision=None,
+    solo_texto=(),
+):
     """Pregunta sobre unas páginas. Si el servidor rechaza las imágenes, sigue solo con texto."""
     con_imagen = set()
     if vision is not None:
-        con_imagen = elegir([n for n, _ in paginas if n in vision.paginas], vision.maximo)
+        con_imagen = elegir(
+            [n for n, _ in paginas if n in vision.paginas and n not in solo_texto], vision.maximo
+        )
     mensajes = _mensajes(instrucciones, paginas, vision, con_imagen)
     try:
         return completar(config, operacion, mensajes, esquema, validar, registrar)
@@ -333,8 +347,12 @@ def _legibles(paginas, vision):
     return [(n, t) for n, t in paginas if t.strip() or n in visibles]
 
 
-def analizar(paginas, esperados, config, registrar=lambda llamada: None, vision=None):
-    """Resultado para el texto [(número, texto)] de un documento y, si la hay, su imagen."""
+def analizar(paginas, esperados, config, registrar=lambda llamada: None, vision=None, separar=None):
+    """Resultado para el texto [(número, texto)] de un documento y, si la hay, su imagen.
+
+    Si parece contener varios y se pasa `separar`, que devuelve las páginas en las que empieza
+    cada uno, no se extrae nada: se analizará cada documento por su cuenta.
+    """
     sin_texto = Resultado(motivo="El documento no tiene texto legible")
     if not _legibles(paginas, vision):
         return sin_texto
@@ -345,6 +363,15 @@ def analizar(paginas, esperados, config, registrar=lambda llamada: None, vision=
         resultado = clasificar(paginas, esperados, config, registrar, vision)
     except SinTexto:
         return sin_texto
+    if resultado.varios_documentos and separar is not None:
+        try:
+            inicios = separar()
+        except LLMNoDisponible as e:
+            resultado.aviso = f"No se ha podido separar: {e}"
+        else:
+            if len(inicios) > 1:
+                resultado.inicios = inicios
+                return resultado
     if resultado.tipo is not None:
         resultado.valores = extraer_tipo(paginas, resultado.tipo, config, registrar, vision)
     return resultado

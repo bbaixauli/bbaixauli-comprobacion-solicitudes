@@ -9,7 +9,7 @@
   {% if paginas %}
   <p>
     Página <select id="visor-pagina" aria-label="Página">{% for n in paginas %}<option value="{{ n }}" data-url="{% url 'pagina' documento.fichero.pk n %}">{{ n }}</option>{% endfor %}</select> de {{ documento.fichero.num_paginas }}
-    · <a href="{% url 'texto' documento.fichero.pk %}">Ver texto</a> · <a href="{% url 'pdf' documento.fichero.pk %}">Descargar original</a>
+    · <a href="{% url 'texto' documento.fichero.pk %}">Ver texto</a> {% if documento.fichero.num_paginas > 1 %}· <a href="{% url 'separar' documento.fichero.pk %}">Separar documentos</a> {% endif %}· <a href="{% url 'pdf' documento.fichero.pk %}">Descargar original</a>
   </p>
   <img id="visor-imagen" src="{% url 'pagina' documento.fichero.pk paginas.0 %}" alt="Página {{ paginas.0 }} del documento">
   <p id="visor-error" class="errorlist" hidden>No se puede mostrar la página. Puedes descargar el original.</p>
@@ -22,7 +22,7 @@
   {% if documento.tipo_corregido %}<p>Confirmado como <strong>{{ documento.tipo_manual_nombre|default:"ninguno de los esperados" }}</strong> por {{ documento.corregido_por }} el {{ documento.corregido|date:"d/m/Y H:i" }}.</p>{% endif %}
   {% if documento.imagenes %}<p><small>Analizado también con la imagen de {{ documento.imagenes }} página{{ documento.imagenes|pluralize }}.</small></p>{% endif %}
   {% if documento.aviso %}<p class="aviso">{{ documento.aviso }}.</p>{% endif %}
-  {% if documento.varios_documentos %}<p class="aviso">Puede contener varios documentos. Solo se ha analizado como uno.</p>{% endif %}
+  {% if documento.varios_documentos %}<p class="aviso">Puede contener varios documentos. Solo se ha analizado como uno. <a href="{% url 'separar' documento.fichero.pk %}">Separarlo</a></p>{% endif %}
   {% if documento.en_curso %}<p class="aviso">Se está analizando. <a href="">Actualizar</a></p>{% else %}
   <form method="post" action="{% url 'corregir_tipo' documento.pk %}" class="ficha">{% csrf_token %}
     {{ form.as_p }}

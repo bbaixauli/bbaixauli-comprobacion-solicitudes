@@ -1,6 +1,7 @@
 import os
 
 import pytest
+from django.db import connection
 
 from configuracion import llm
 from configuracion.models import (
@@ -28,6 +29,25 @@ def crear_usuario(db):
 @pytest.fixture
 def tipo(db):
     return TipoExpediente.objects.create(codigo="001234", nombre="Ayuda", prompt_informe="Hola")
+
+
+@pytest.fixture(autouse=True)
+def cola_vacia(request):
+    """Las tablas de la cola no se vacían entre las pruebas que confirman transacciones."""
+    marca = request.node.get_closest_marker("django_db")
+    confirma = (marca and marca.kwargs.get("transaction")) or (
+        {"transactional_db", "live_server"} & set(request.fixturenames)
+    )
+    if confirma:
+        request.getfixturevalue("transactional_db")
+        with connection.cursor() as c:
+            c.execute("DELETE FROM procrastinate_jobs")
+            c.execute("DELETE FROM procrastinate_workers")
+    yield
+    if confirma:
+        with connection.cursor() as c:
+            c.execute("DELETE FROM procrastinate_jobs")
+            c.execute("DELETE FROM procrastinate_workers")
 
 
 @pytest.fixture(autouse=True)

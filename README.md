@@ -61,7 +61,7 @@ navegador ── proxy HTTPS ── web (Django) ── PostgreSQL ── worker
 - **Calidad sin medir** con documentos y modelo reales: usa `manage.py evaluar` ([Desarrollo](docs/desarrollo.md#medir-la-calidad)) antes de confiar en los resultados.
 - El OCR puede confundir cifras y letras. El dígito de control señala la mayoría de errores en un NIF o IBAN, pero no en un importe, una fecha o un nombre.
 - Que una cita exista no garantiza que el modelo haya elegido el valor adecuado.
-- Un PDF con varios documentos se señala, pero se trata como uno.
+- La separación de ficheros con varios documentos depende del modelo; se puede corregir a mano.
 
 ## Datos personales
 

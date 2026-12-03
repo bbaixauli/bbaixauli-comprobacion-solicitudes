@@ -67,7 +67,10 @@ Con `--vision nunca`, `ocr` o `siempre` se compara el acierto sin cambiar la con
 {
   "2026-001234-000001.zip": {
     "dni.pdf": {"tipo": "DNI", "campos": {"nif": "12345678Z", "caducidad": "2030-02-01"}},
-    "otro.pdf": {"tipo": null}
+    "otro.pdf": {"tipo": null},
+    "varios.pdf": {"inicios": [1, 3, 4]}
   }
 }
 ```
+
+`inicios` mide solo la separación de un fichero con varios documentos: las páginas en las que empieza cada uno, o `[1]` si es uno solo.

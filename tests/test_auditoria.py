@@ -92,7 +92,10 @@ def test_los_cambios_se_registran_siempre(documento, gestor):
 
 
 def test_no_se_mezclan_usuarios_ni_objetos(documento, gestor, crear_usuario, client):
-    otro = Documento.objects.create(fichero=documento.fichero, estado="analizado")
+    Documento.objects.update(pagina_inicio=1, pagina_fin=1)
+    otro = Documento.objects.create(
+        fichero=documento.fichero, estado="analizado", pagina_inicio=2, pagina_fin=2
+    )
     Evento.objects.all().delete()
     gestor.get(f"/documentos/{documento.pk}/")
     gestor.get(f"/documentos/{otro.pk}/")

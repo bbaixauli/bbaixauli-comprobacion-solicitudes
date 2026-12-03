@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block ancho %}ancho{% endblock %}
+{% block contenido %}
+<p><a href="{% url 'detalle' solicitud.numero %}">← {{ solicitud.numero }}</a></p>
+<h1>Separar {{ fichero.ruta_original }}</h1>
+<p>Marca las páginas en las que empieza un documento. Solo se vuelven a analizar los documentos que cambian.</p>
+<form method="post">{% csrf_token %}
+  <div class="miniaturas">{% for n in paginas %}
+    <label><img src="{% url 'pagina' fichero.pk n %}" alt="Página {{ n }}" loading="lazy" width="200" height="283">
+      <span><input type="checkbox" name="inicio" value="{{ n }}"{% if n in marcadas %} checked{% endif %}{% if n == 1 %} disabled{% endif %}> Página {{ n }}: empieza un documento</span></label>
+  {% endfor %}</div>
+  {% if confirmar %}<p class="aviso error"><label><input type="checkbox" name="confirmar"> Confirmo que se pierdan las correcciones de los documentos que dejan de existir</label></p>{% endif %}
+  <button class="boton">Guardar</button>
+  <button name="detectar">Volver a detectar</button>
+</form>
+{% endblock %}
