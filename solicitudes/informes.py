@@ -40,6 +40,7 @@ def instantanea(envio):
             "confirmado": d.tipo_corregido,
             "confianza": "" if d.tipo_corregido else d.get_confianza_display(),
             "varios": d.varios_documentos,
+            "aportacion": d.fichero.envio.version,
             "datos": [
                 {
                     "etiqueta": x.etiqueta,
@@ -55,7 +56,7 @@ def instantanea(envio):
     return {
         "expediente": envio.solicitud.numero,
         "tipo_expediente": envio.solicitud.tipo.nombre,
-        "version": envio.version,
+        "aportaciones": [e.version for e in r.envios],
         "esperados": [
             {
                 "tipo": e.esperado.tipo_documento.nombre,
@@ -142,9 +143,10 @@ def preparar(solicitud, usuario):
         solicitud = (
             Solicitud.objects.select_for_update().select_related("tipo").get(pk=solicitud.pk)
         )
-        envio = solicitud.envio_actual
-        if envio is None or solicitud.estado != Solicitud.Estado.REVISABLE:
+        vigentes = solicitud.vigentes()
+        if not vigentes or solicitud.estado != Solicitud.Estado.REVISABLE:
             raise NoSePuedeGenerar("La solicitud todavía no se puede revisar")
+        envio = vigentes[-1]
         en_curso = [Informe.Estado.PENDIENTE, Informe.Estado.GENERANDO]
         if solicitud.informes.filter(estado__in=en_curso).exists():
             raise NoSePuedeGenerar("Ya se está generando un informe")
@@ -173,12 +175,16 @@ def desactualizado(informe):
     return informe.datos != instantanea(informe.solicitud.envio_actual)
 
 
-def origen(documento):
+def origen(documento, datos):
     if documento["confirmado"]:
-        return "indicado por un gestor"
-    if documento["confianza"]:
-        return f"detectado, confianza {documento['confianza'].lower()}"
-    return "detectado"
+        texto = "indicado por un gestor"
+    elif documento["confianza"]:
+        texto = f"detectado, confianza {documento['confianza'].lower()}"
+    else:
+        texto = "detectado"
+    if len(datos.get("aportaciones", [])) > 1:
+        texto += f"; aportación {documento['aportacion']}"
+    return texto
 
 
 def tabla(datos):
@@ -188,7 +194,9 @@ def tabla(datos):
             "tipo": e["tipo"],
             "obligatorio": e["obligatorio"],
             "falta": e["falta"],
-            "documentos": [{"nombre": d["nombre"], "origen": origen(d)} for d in e["documentos"]],
+            "documentos": [
+                {"nombre": d["nombre"], "origen": origen(d, datos)} for d in e["documentos"]
+            ],
         }
         for e in datos["esperados"]
     ]

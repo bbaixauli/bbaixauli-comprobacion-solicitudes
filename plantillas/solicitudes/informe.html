@@ -4,7 +4,7 @@
 {% block contenido %}
 <p><a href="{% url 'detalle' informe.solicitud.numero %}">← {{ informe.solicitud.numero }}</a></p>
 <h1>{{ informe }}</h1>
-<p>{{ informe.get_estado_display }} · solicitado por {{ informe.usuario }} el {{ informe.creado|date:"d/m/Y H:i" }} con el envío {{ informe.envio.version }}{% if informe.modelo %} · modelo {{ informe.modelo }}{% endif %}</p>
+<p>{{ informe.get_estado_display }} · solicitado por {{ informe.usuario }} el {{ informe.creado|date:"d/m/Y H:i" }} con la aportación {{ informe.envio.version }} y las anteriores vigentes{% if informe.modelo %} · modelo {{ informe.modelo }}{% endif %}</p>
 {% if otros|length > 1 %}<p>Versiones: {% for o in otros %}<a href="{% url 'informe' o.pk %}">{{ o.version }}</a> {% endfor %}</p>{% endif %}
 {% if informe.error %}<p class="aviso error">{{ informe.error }}</p>{% endif %}
 {% if desactualizado %}<p class="aviso">Los datos de la solicitud han cambiado desde este informe. Puedes generar otro.</p>{% endif %}

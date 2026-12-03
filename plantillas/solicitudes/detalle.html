@@ -1,14 +1,12 @@
 {% extends "base.html" %}
-{% block cabecera %}{% if solicitud.estado == "procesando" %}<meta http-equiv="refresh" content="10">{% endif %}{% endblock %}
+{% load static %}
+{% block cabecera %}{% if solicitud.estado == "procesando" %}<script src="{% static 'refrescar.js' %}" data-segundos="10" defer></script>{% endif %}{% endblock %}
 {% block contenido %}
 <p><a href="{% url 'inicio' %}">← Solicitudes</a></p>
 <h1>{{ solicitud.numero }}</h1>
 <p>{{ solicitud.tipo.nombre }} · <strong>{{ solicitud.get_estado_display }}</strong></p>
 {% if envio %}
-<p>Versión {{ envio.version }}: {{ envio.nombre_original }}, subida por {{ envio.usuario }} el {{ envio.recibido|date:"d/m/Y H:i" }}.
-  {% if envios|length > 1 %}Versiones: {% for e in envios %}<a href="?version={{ e.version }}">{{ e.version }}</a> {% endfor %}{% endif %}</p>
-{% if envio.error %}<p class="aviso error">{{ envio.error }}</p>{% endif %}
-{% if not es_actual %}<p class="aviso">Estás viendo una versión anterior.</p>{% endif %}
+{% if not es_actual %}<p class="aviso">Estás viendo la solicitud como quedó tras la aportación {{ envio.version }}. <a href="{% url 'detalle' solicitud.numero %}">Ver la actual</a></p>{% endif %}
 {% if revision.faltan %}
 <div class="aviso error" role="alert"><strong>Falta documentación obligatoria:</strong>
   <ul>{% for e in revision.faltan %}<li>{{ e.esperado.tipo_documento }}</li>{% endfor %}</ul>
@@ -38,6 +36,10 @@
 <h2>No reconocidos</h2>
 <ul>{% for d in revision.otros %}<li>{% include "solicitudes/_documento.html" %}{% if d.motivo and not d.tipo_corregido %}<small>{{ d.motivo }}</small>{% endif %}</li>{% endfor %}</ul>
 {% endif %}
+{% if revision.reemplazados %}
+<h2>Reemplazados</h2>
+<ul>{% for d in revision.reemplazados %}<li>{% include "solicitudes/_documento.html" %}</li>{% endfor %}</ul>
+{% endif %}
 {% if revision.sin_clasificar %}
 <h2>Sin analizar</h2>
 <ul>{% for d in revision.sin_clasificar %}<li>{% include "solicitudes/_documento.html" %}</li>{% endfor %}</ul>
@@ -48,19 +50,34 @@
 {% if solicitud.estado == "revisable" and es_actual %}<form method="post" action="{% url 'generar' solicitud.numero %}">{% csrf_token %}<p><button class="boton">Generar informe</button></p></form>
 {% elif not informes %}<p>Se podrá generar cuando la solicitud sea revisable.</p>{% endif %}
 
+<h2>Aportaciones</h2>
+<div class="tabla"><table>
+  <thead><tr><th>N.º</th><th>Recibida</th><th>Contenido</th><th>Por</th><th>Estado</th></tr></thead>
+  <tbody>{% for e in envios %}<tr>
+    <td><a href="?version={{ e.version }}">{{ e.version }}</a></td><td>{{ e.recibido|date:"d/m/Y H:i" }}</td><td>{{ e.nombre_original }}</td><td>{{ e.usuario }}</td>
+    <td>{% if e.error %}<span class="errorlist">{{ e.error }}</span>{% elif e in revision.envios %}{% if e.sustituye %}Vigente, sustituye a las anteriores{% else %}Vigente{% endif %}{% elif e.version > envio.version %}Posterior{% else %}Sustituida{% endif %}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% if es_actual %}<details><summary>Añadir documentación</summary>
+<form method="post" enctype="multipart/form-data" action="{% url 'aportar' solicitud.numero %}" class="ficha">{% csrf_token %}
+  {{ form.as_p }}
+  <button class="boton">Enviar</button>
+</form></details>{% endif %}
+
 <h2>Ficheros</h2>
 <div class="tabla"><table>
-  <thead><tr><th>Fichero</th><th>Estado</th><th>Páginas</th><th></th></tr></thead>
+  <thead><tr><th>Fichero</th><th>Aportación</th><th>Estado</th><th>Páginas</th><th></th></tr></thead>
   <tbody>
   {% for f in ficheros %}<tr>
     <td>{{ f.ruta_original }}</td>
-    <td>{{ f.get_estado_display }}{% if f.error %}<br><span class="errorlist">{{ f.error }}</span>{% endif %}</td>
+    <td>{{ f.envio.version }}</td>
+    <td>{{ f.get_estado_display }}{% if f.duplicado_de %} en la aportación {{ f.duplicado_de.envio.version }}{% endif %}{% if f.error %}<br><span class="errorlist">{{ f.error }}</span>{% endif %}</td>
     <td>{% if f.num_paginas %}{{ f.leidas }} de {{ f.num_paginas }}{% endif %}</td>
     <td>
       {% if f.leidas %}<a href="{% url 'texto' f.pk %}">Ver texto</a>{% endif %}
       {% if f.estado == "error" and f.archivo %}<form method="post" action="{% url 'reintentar' f.pk %}">{% csrf_token %}<button>Reintentar</button></form>{% endif %}
     </td>
-  </tr>{% empty %}<tr><td colspan="4">Sin ficheros todavía.</td></tr>{% endfor %}
+  </tr>{% empty %}<tr><td colspan="5">Sin ficheros todavía.</td></tr>{% endfor %}
   </tbody>
 </table></div>
 {% if es_actual %}<form method="post" action="{% url 'analizar_todo' solicitud.numero %}">{% csrf_token %}<p><button>Analizar todo de nuevo</button> Las correcciones se conservan.</p></form>{% endif %}

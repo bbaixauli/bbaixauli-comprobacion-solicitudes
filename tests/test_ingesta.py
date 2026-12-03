@@ -167,14 +167,14 @@ def test_demasiados_ficheros(tipo, usuario, datos, limites):
 def test_zip_demasiado_grande(tipo, usuario, datos, limites, monkeypatch):
     monkeypatch.setattr(ingesta, "MB", 100)
     limites(max_zip_mb=1)
-    rechazado(hacer_zip(), usuario, "supera 1 MB", datos)
+    rechazado(hacer_zip(), usuario, "Supera 1 MB", datos)
 
 
 # --- Aceptación y extracción
 
 
-def ingerir(usuario, ficheros=None, zip_=None):
-    envio = ingestar_zip(zip_ or hacer_zip(ficheros), NOMBRE, usuario)
+def ingerir(usuario, ficheros=None, zip_=None, sustituye=False):
+    envio = ingestar_zip(zip_ or hacer_zip(ficheros), NOMBRE, usuario, sustituye)
     extraer_envio(envio.pk)
     envio.refresh_from_db()
     return envio
@@ -308,7 +308,7 @@ def test_segunda_subida_conserva_ambas(tipo, usuario, datos):
 
 def test_un_envio_antiguo_no_cambia_el_estado(tipo, usuario):
     uno = ingerir(usuario)
-    dos = ingerir(usuario, {"a.txt": b"hola"})
+    dos = ingerir(usuario, {"a.txt": b"hola"}, sustituye=True)
     assert uno.ficheros.get().estado == "pendiente"
     dos.solicitud.refresh_from_db()
     assert dos.solicitud.estado == "revisable"

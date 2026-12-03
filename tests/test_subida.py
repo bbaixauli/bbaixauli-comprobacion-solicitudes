@@ -30,7 +30,7 @@ def test_subir_varios_con_resultado_por_fichero(gestor, tipo):
         fichero("2026-001234-000003.zip", b"no"),
         fichero("2026-001234-000004.zip", b""),
     ).content.decode()
-    assert "2026-001234-000001: recibido (versión 1)" in r
+    assert "2026-001234-000001: recibido (aportación 1)" in r
     assert "2026-001234-000002: recibido" in r
     assert "malo.zip: El nombre debe empezar" in r
     assert "2026-001234-000003.zip: El fichero no es un ZIP" in r
@@ -81,8 +81,8 @@ def test_detalle_y_versiones(gestor, tipo, crear_usuario):
     subir(gestor, fichero())
     subir(gestor, fichero())
     ruta = "/solicitudes/2026-001234-000001/"
-    assert "Versión 2" in gestor.get(ruta).content.decode()
-    assert "Versión 1" in gestor.get(ruta + "?version=1").content.decode()
+    assert "como quedó" not in gestor.get(ruta).content.decode()
+    assert "como quedó tras la aportación 1" in gestor.get(ruta + "?version=1").content.decode()
     assert gestor.get(ruta + "?version=3").status_code == 404
     for raro in ("x", "-1", "٣", "9" * 30):
         assert gestor.get(ruta, {"version": raro}).status_code in (200, 404)

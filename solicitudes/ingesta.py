@@ -100,15 +100,11 @@ def revisar_zip(archivo, limites):
     return ficheros
 
 
-def ingestar_zip(archivo, nombre, usuario):
-    """Valida y guarda un ZIP. La extracción y el OCR se hacen en segundo plano."""
-    from .tasks import extraer_envio
-
-    numero = numero_expediente(nombre)
+def _validar(archivo, numero):
     limites = LimitesSubida.actual()
     archivo.seek(0, 2)
     if archivo.tell() > limites.max_zip_mb * MB:
-        raise ErrorIngesta(f"El ZIP supera {limites.max_zip_mb} MB")
+        raise ErrorIngesta(f"Supera {limites.max_zip_mb} MB")
     tipo = TipoExpediente.objects.filter(codigo=numero[5:11]).first()
     if tipo is None:
         raise ErrorIngesta(f"El tipo de expediente {numero[5:11]} no está configurado")
@@ -116,9 +112,20 @@ def ingestar_zip(archivo, nombre, usuario):
         raise ErrorIngesta(f"El tipo de expediente {numero[5:11]} no está activo")
     archivo.seek(0)
     revisar_zip(archivo, limites)
+
+
+def ingestar_zip(archivo, nombre, usuario, sustituye=False, numero=None):
+    """Valida y guarda un ZIP. La extracción y el OCR se hacen en segundo plano.
+
+    Por defecto añade a lo ya recibido. Sin `numero`, se obtiene del nombre.
+    """
+    from .tasks import extraer_envio
+
+    numero = numero or numero_expediente(nombre)
+    _validar(archivo, numero)
     sha = huella(archivo)
 
-    envio = Envio(nombre_original=nombre[-255:], sha256=sha, usuario=usuario)
+    envio = Envio(nombre_original=nombre[-255:], sha256=sha, usuario=usuario, sustituye=sustituye)
     try:
         with transaction.atomic():
             Solicitud.objects.get_or_create(numero=numero)
@@ -137,6 +144,61 @@ def ingestar_zip(archivo, nombre, usuario):
         raise
     log.info("Envío %s de %s recibido por el usuario %s", envio.version, numero, usuario.pk)
     return envio
+
+
+def _es_zip(subido):
+    return subido.name.lower().endswith(".zip")
+
+
+def es_admitido(cabecera):
+    """Si el contenido se puede procesar. De momento, PDF."""
+    return b"%PDF-" in cabecera
+
+
+def _empaquetar(sueltos, destino):
+    usados = set()
+    with zipfile.ZipFile(destino, "w", zipfile.ZIP_STORED) as z:
+        for subido in sueltos:
+            ruta = PurePosixPath(subido.name)
+            nombre, n = ruta.name, 1
+            while nombre in usados:
+                n += 1
+                nombre = f"{ruta.stem} ({n}){ruta.suffix}"
+            usados.add(nombre)
+            with z.open(zipfile.ZipInfo(nombre), "w") as entrada:
+                subido.seek(0)
+                while bloque := subido.read(BLOQUE):
+                    entrada.write(bloque)
+
+
+def aportar(solicitud, subidos, usuario, sustituye=False):
+    """Añade ZIP y ficheros sueltos a una solicitud. Se valida todo antes de guardar nada."""
+    numero, paquetes = solicitud.numero, []
+    sueltos = [s for s in subidos if not _es_zip(s)]
+    for subido in sueltos:
+        subido.seek(0)
+        if not es_admitido(subido.read(1024)):
+            raise ErrorIngesta(f"{subido.name}: tipo de fichero no admitido")
+    for subido in subidos:
+        if _es_zip(subido):
+            otro = NUMERO.match(subido.name)
+            if otro and otro.group() != numero:
+                raise ErrorIngesta(f"{subido.name}: corresponde a otro expediente")
+            paquetes.append((subido, subido.name))
+    with NamedTemporaryFile() as temporal:
+        if sueltos:
+            _empaquetar(sueltos, temporal)
+            paquetes.append((temporal, ", ".join(s.name for s in sueltos)[:255]))
+        for archivo, nombre in paquetes:
+            try:
+                _validar(archivo, numero)
+            except ErrorIngesta as e:
+                raise ErrorIngesta(f"{nombre}: {e}") from e
+        # Solo la primera sustituye: las demás de esta misma subida se suman a ella.
+        return [
+            ingestar_zip(archivo, nombre, usuario, sustituye and n == 0, numero)
+            for n, (archivo, nombre) in enumerate(paquetes)
+        ]
 
 
 def extraer(envio):
@@ -183,7 +245,23 @@ def _extraer_uno(z, info, fichero, restante):
         cabecera = temporal.read(1024)
         temporal.seek(0)
         fichero.sha256 = h.hexdigest()
-        if b"%PDF-" not in cabecera:
+        if original := _ya_aportado(fichero):
+            fichero.estado, fichero.duplicado_de = Fichero.Estado.DUPLICADO, original
+        elif not es_admitido(cabecera):
             fichero.estado = Fichero.Estado.NO_PROCESADO
         fichero.archivo.save("fichero", File(temporal), save=False)
     return escrito
+
+
+def _ya_aportado(fichero):
+    """Fichero idéntico de una aportación anterior que sigue contando."""
+    envio = fichero.envio
+    anteriores = [
+        e for e in envio.solicitud.vigentes(hasta=envio.version) if e.version < envio.version
+    ]
+    E = Fichero.Estado
+    return (
+        Fichero.objects.filter(envio__in=anteriores, sha256=fichero.sha256)
+        .exclude(estado__in=[E.ERROR, E.DUPLICADO])
+        .first()
+    )

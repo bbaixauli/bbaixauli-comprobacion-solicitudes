@@ -140,12 +140,12 @@ def test_solo_cuenta_la_version_elegida(envio, crear, dni, gestor):
     crear(dni)
     nuevo = envio.solicitud.envios.create(
         version=2, nombre_original="y.zip", sha256="a" * 64, usuario=envio.usuario,
-        estado="extraido",
+        estado="extraido", sustituye=True,
     )  # fmt: skip
     assert faltan(nuevo) == ["DNI"] and faltan(envio) == []
     assert "Falta documentación" in gestor.get(DETALLE).content.decode()
     vieja = gestor.get(DETALLE + "?version=1").content.decode()
-    assert "versión anterior" in vieja and "Analizar todo" not in vieja
+    assert "como quedó tras la aportación 1" in vieja and "Analizar todo" not in vieja
 
 
 def test_consultas_constantes(envio, crear, dni, django_assert_max_num_queries):
@@ -428,7 +428,11 @@ def test_analizar_todo(envio, crear, dni, gestor):
 def test_analizar_todo_solo_la_ultima_version(envio, crear, dni, gestor):
     crear(dni)
     envio.solicitud.envios.create(
-        version=2, nombre_original="y.zip", sha256="a" * 64, usuario=envio.usuario
+        version=2,
+        nombre_original="y.zip",
+        sha256="a" * 64,
+        usuario=envio.usuario,
+        sustituye=True,
     )
     gestor.post(DETALLE + "analizar/")
     assert Documento.objects.get().estado == "analizado"
