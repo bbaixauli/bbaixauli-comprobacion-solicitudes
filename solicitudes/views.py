@@ -7,8 +7,8 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 
 from .forms import FiltroForm, SubidaForm
 from .ingesta import ErrorIngesta, ingestar_zip
-from .models import Fichero, Solicitud
-from .tasks import procesar_fichero
+from .models import Documento, Fichero, Solicitud
+from .tasks import analizar_documento, preparar_analisis, procesar_fichero
 
 
 @require_safe
@@ -71,10 +71,22 @@ def detalle(request, numero):
     ficheros = (
         envio.ficheros.annotate(leidas=Count("paginas")).order_by("ruta_original") if envio else []
     )
+    documentos = (
+        Documento.objects.filter(fichero__envio=envio)
+        .select_related("fichero")
+        .prefetch_related("valores")
+        .order_by("fichero__ruta_original", "pagina_inicio")
+    )
     return render(
         request,
         "solicitudes/detalle.html",
-        {"solicitud": solicitud, "envios": envios, "envio": envio, "ficheros": ficheros},
+        {
+            "solicitud": solicitud,
+            "envios": envios,
+            "envio": envio,
+            "ficheros": ficheros,
+            "documentos": documentos,
+        },
     )
 
 
@@ -110,3 +122,26 @@ def reintentar(request, pk):
     else:
         messages.error(request, "Este fichero no se puede reintentar")
     return redirect("detalle", fichero.envio.solicitud.numero)
+
+
+@require_POST
+def analizar(request, pk):
+    visibles = Solicitud.objects.visibles_para(request.user)
+    documento = get_object_or_404(
+        Documento.objects.select_related("fichero__envio__solicitud"),
+        pk=pk,
+        fichero__envio__solicitud__in=visibles,
+    )
+    solicitud = documento.fichero.envio.solicitud
+    with transaction.atomic():
+        bloqueado = Documento.objects.select_for_update().get(pk=pk)
+        aceptado = not bloqueado.en_curso
+        if aceptado:
+            preparar_analisis(documento)
+            analizar_documento.defer(documento_id=pk)
+    if aceptado:
+        solicitud.recalcular_estado()
+        messages.success(request, "Se volverá a analizar el documento")
+    else:
+        messages.error(request, "El documento ya se está analizando")
+    return redirect("detalle", solicitud.numero)

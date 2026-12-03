@@ -5,6 +5,7 @@ import threading
 import pytest
 
 from configuracion.models import TipoDocumento, TipoExpediente
+from solicitudes.models import Documento, ValorExtraido
 
 pytestmark = [pytest.mark.navegador, pytest.mark.django_db(transaction=True)]
 
@@ -103,3 +104,30 @@ def test_subir_procesar_y_ver_texto(pagina, tmp_path, datos):
     pagina.go_back()
     pagina.click("text=Reintentar")
     pagina.wait_for_selector("text=Se volverá a procesar")
+
+
+def test_ver_y_repetir_el_analisis(pagina, crear_fichero):
+    d = Documento.objects.create(
+        fichero=crear_fichero(estado="procesado", num_paginas=2),
+        estado="analizado", tipo_nombre="DNI", confianza="alta", motivo="Figura en el título",
+        varios_documentos=True,
+    )  # fmt: skip
+    ValorExtraido.objects.create(
+        documento=d, clave="nif", etiqueta="NIF", tipo="nif", literal="12.345.678-Z",
+        valor="12345678Z", pagina=1, cita="NIF: 12.345.678-Z", cita_verificada=True, valido=True,
+    )  # fmt: skip
+    ValorExtraido.objects.create(
+        documento=d, clave="iban", etiqueta="IBAN", tipo="iban", literal="ES00", valor="ES00",
+        problema="No se ha encontrado en el documento. No tiene formato de IBAN", orden=1,
+    )  # fmt: skip
+    ValorExtraido.objects.create(documento=d, clave="x", etiqueta="Fecha", tipo="fecha", orden=2)
+    pagina.reload()
+    pagina.click("a:text-is('2026-001234-000001')")
+    pagina.wait_for_selector("text=12345678Z")
+    pagina.wait_for_selector("text=No encontrado")
+    if os.environ.get("CAPTURA"):
+        pagina.screenshot(path=os.environ["CAPTURA"], full_page=True)
+    pagina.click("text=Analizar de nuevo")
+    pagina.wait_for_selector("text=Se volverá a analizar")
+    d.refresh_from_db()
+    assert d.estado == "pendiente"

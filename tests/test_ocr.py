@@ -8,7 +8,7 @@ import pytest
 from configuracion.models import LimitesSubida
 from solicitudes import extraccion, ocr
 from solicitudes.models import Fichero, Pagina, Solicitud
-from solicitudes.tasks import extraer_envio, procesar_fichero
+from solicitudes.tasks import analizar_documento, extraer_envio, procesar_fichero
 
 from . import pdfs
 from .test_ingesta import NOMBRE, hacer_zip, ingestar_zip
@@ -180,7 +180,9 @@ def test_proceso_completo(procesar):
     assert f["mixto"].documentos.count() == 1
     assert f["protegido"].estado == "error" and "contraseña" in f["protegido"].error
     assert f["danado"].estado == "error" and "dañado" in f["danado"].error
-    # Un fichero dañado no impide revisar el resto.
+    # Un fichero dañado no impide revisar el resto. Falta analizar el documento leído.
+    assert Solicitud.objects.get().estado == "procesando"
+    analizar_documento(f["mixto"].documentos.get().pk)
     assert Solicitud.objects.get().estado == "revisable"
 
 

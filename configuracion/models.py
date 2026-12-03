@@ -174,6 +174,11 @@ def validar_url(valor):
 class ConfigLLM(ModeloConSecreto):
     """Conexión única (pk=1) con el proxy LiteLLM, compatible con la API de OpenAI."""
 
+    class Formato(models.TextChoices):
+        ESQUEMA = "esquema", "esquema JSON"
+        OBJETO = "objeto", "objeto JSON"
+        TEXTO = "texto", "solo instrucciones"
+
     url = models.CharField(
         "URL base",
         max_length=500,
@@ -193,6 +198,25 @@ class ConfigLLM(ModeloConSecreto):
         "llamadas simultáneas",
         default=2,
         validators=[MinValueValidator(1), MaxValueValidator(50)],
+    )
+
+    formato = models.CharField(
+        "formato de salida",
+        max_length=10,
+        choices=Formato,
+        default=Formato.ESQUEMA,
+        help_text="El más estricto que admita el modelo. «Probar conexión» indica cuáles.",
+    )
+    max_caracteres = models.PositiveIntegerField(
+        "caracteres de documento por llamada",
+        default=40000,
+        validators=[MinValueValidator(1000), MaxValueValidator(2000000)],
+        help_text="Unos 3 caracteres por token. Deja sitio en el contexto para la respuesta.",
+    )
+    max_salida = models.PositiveIntegerField(
+        "tokens máximos de salida",
+        default=4000,
+        validators=[MinValueValidator(100), MaxValueValidator(100000)],
     )
 
     class Meta:
