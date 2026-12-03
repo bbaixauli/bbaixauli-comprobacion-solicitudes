@@ -14,6 +14,13 @@ MATRIZ = {
     "solicitudes/<str:numero>/": (302, 403, 200, 200),
     "ficheros/<int:pk>/texto/": (302, 403, 200, 200),
     "ficheros/<int:pk>/reintentar/": (302, 403, 405, 405),
+    # 404: el fichero de la prueba no existe en disco o no tiene páginas.
+    "ficheros/<int:pk>/pdf/": (302, 403, 404, 404),
+    "ficheros/<int:pk>/paginas/<int:numero>/": (302, 403, 404, 404),
+    "solicitudes/<str:numero>/analizar/": (302, 403, 405, 405),
+    "documentos/<int:pk>/": (302, 403, 200, 200),
+    "documentos/<int:pk>/tipo/": (302, 403, 405, 405),
+    "documentos/<int:pk>/campos/": (302, 403, 405, 405),
     "documentos/<int:pk>/analizar/": (302, 403, 405, 405),
     "entrar/": (200, 302, 302, 302),
     "salir/": (405, 405, 405, 405),
@@ -58,7 +65,7 @@ def test_matriz(client, crear_usuario, crear_fichero, ruta, indice, rol):
             u.rol, u.guid_ad = "", uuid.uuid4()
             u.save()
             client.force_login(u, "cuentas.backends.ADBackend")
-    fichero = crear_fichero()
+    fichero = crear_fichero(estado="no_procesado")
     pk = {
         "solicitudes/": fichero.envio.solicitud.numero,
         "ficheros/": fichero.pk,
@@ -69,6 +76,7 @@ def test_matriz(client, crear_usuario, crear_fichero, ruta, indice, rol):
     for prefijo, valor in pk.items():
         if ruta.startswith(prefijo):
             ruta_real = ruta.replace("<int:pk>", str(valor)).replace("<str:numero>", str(valor))
+            ruta_real = ruta_real.replace("<int:numero>", "1")
             break
     else:
         ruta_real = ruta

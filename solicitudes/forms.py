@@ -1,6 +1,6 @@
 from django import forms
 
-from configuracion.models import TipoExpediente
+from configuracion.models import TipoDocumento, TipoExpediente
 
 from .models import Solicitud
 
@@ -32,3 +32,18 @@ class FiltroForm(forms.Form):
         TipoExpediente.objects.all(), required=False, empty_label="Todos", to_field_name="codigo"
     )
     estado = forms.ChoiceField(choices=[("", "Todos"), *Solicitud.Estado.choices], required=False)
+
+
+class TipoForm(forms.Form):
+    tipo = forms.ModelChoiceField(
+        TipoDocumento.objects.none(),
+        label="Tipo de documento",
+        required=False,
+        empty_label="Ninguno de los esperados",
+    )
+
+    def __init__(self, tipo_expediente, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["tipo"].queryset = TipoDocumento.objects.filter(
+            esperados__tipo_expediente=tipo_expediente
+        )

@@ -145,7 +145,7 @@ def documento_borrar(request, pk):
         request,
         get_object_or_404(TipoDocumento, pk=pk),
         "documentos",
-        "No se puede borrar: lo usa algún tipo de expediente.",
+        "No se puede borrar: lo usa algún tipo de expediente o alguna corrección.",
     )
 
 

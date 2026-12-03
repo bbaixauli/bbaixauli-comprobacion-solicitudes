@@ -2,6 +2,7 @@
 
     python -m solicitudes.extraccion info FICHERO
     python -m solicitudes.extraccion pagina FICHERO NUMERO IMAGEN
+    python -m solicitudes.extraccion imagen FICHERO NUMERO IMAGEN
 
 Escribe JSON en la salida estándar. Con «pagina», genera IMAGEN si hace falta OCR.
 """
@@ -15,6 +16,7 @@ import pypdfium2.raw as c
 
 MEMORIA = 3 * 1024**3
 PPP = 300
+PPP_VISOR = 110
 MAX_PIXELES = 25_000_000
 # Proporción de la página cubierta por imágenes y caracteres de texto nativo.
 COBERTURA_PARCIAL = 0.15  # un DNI pegado en un texto
@@ -91,10 +93,23 @@ def leer_pagina(ruta, numero, imagen):
     caracteres = sum(ch.isalnum() for ch in texto)
     ocr = necesita_ocr(caracteres, cobertura, vacia)
     if ocr:
-        ancho, alto = pagina.get_size()
-        escala = min(PPP / 72, (MAX_PIXELES / max(ancho * alto, 1)) ** 0.5)
-        pagina.render(scale=escala, grayscale=True).to_pil().save(imagen)
+        dibujar(pagina, imagen, PPP, gris=True)
     return {"texto": texto, "ocr": ocr, "cobertura": round(cobertura, 3)}
+
+
+def dibujar(pagina, imagen, ppp, gris):
+    ancho, alto = pagina.get_size()
+    escala = min(ppp / 72, (MAX_PIXELES / max(ancho * alto, 1)) ** 0.5)
+    pagina.render(scale=escala, grayscale=gris).to_pil().save(imagen)
+
+
+def ver_pagina(ruta, numero, imagen):
+    pdf = abrir(ruta)
+    try:
+        dibujar(cargar_pagina(pdf, numero), imagen, PPP_VISOR, gris=False)
+    except pdfium.PdfiumError as e:
+        raise ErrorPDF("La página está dañada") from e
+    return {}
 
 
 def main(args):
@@ -102,6 +117,8 @@ def main(args):
     try:
         if args[0] == "info":
             resultado = {"paginas": len(abrir(args[1]))}
+        elif args[0] == "imagen":
+            resultado = ver_pagina(args[1], int(args[2]), args[3])
         else:
             resultado = leer_pagina(args[1], int(args[2]), args[3])
     except ErrorPDF as e:

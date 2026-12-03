@@ -8,6 +8,42 @@
 <p>Versión {{ envio.version }}: {{ envio.nombre_original }}, subida por {{ envio.usuario }} el {{ envio.recibido|date:"d/m/Y H:i" }}.
   {% if envios|length > 1 %}Versiones: {% for e in envios %}<a href="?version={{ e.version }}">{{ e.version }}</a> {% endfor %}{% endif %}</p>
 {% if envio.error %}<p class="aviso error">{{ envio.error }}</p>{% endif %}
+{% if not es_actual %}<p class="aviso">Estás viendo una versión anterior.</p>{% endif %}
+{% if revision.faltan %}
+<div class="aviso error" role="alert"><strong>Falta documentación obligatoria:</strong>
+  <ul>{% for e in revision.faltan %}<li>{{ e.esperado.tipo_documento }}</li>{% endfor %}</ul>
+  {% if revision.provisional %}Puede estar en algún fichero o documento que no se ha podido analizar.{% endif %}</div>
+{% elif revision.esperados and not revision.provisional %}
+<p class="aviso success">Está toda la documentación obligatoria.</p>
+{% elif revision.esperados %}
+<p class="aviso">De momento no falta documentación obligatoria, pero hay ficheros o documentos sin analizar.</p>
+{% else %}
+<p class="aviso">Este tipo de expediente no tiene documentos esperados configurados.</p>
+{% endif %}
+
+<h2>Documentos esperados</h2>
+<div class="tabla"><table>
+  <thead><tr><th>Documento</th><th>Obligatorio</th><th>Encontrado</th><th>Datos</th></tr></thead>
+  <tbody>
+  {% for e in revision.esperados %}<tr>
+    <td>{{ e.esperado.tipo_documento }}</td>
+    <td>{{ e.esperado.obligatorio|yesno:"Sí,No" }}</td>
+    <td>{% for d in e.documentos %}{% include "solicitudes/_documento.html" %}{% empty %}{% if e.falta %}<strong class="errorlist">Falta</strong>{% else %}No{% endif %}{% endfor %}</td>
+    <td>{% for d in e.documentos %}{% include "solicitudes/_datos.html" %}{% endfor %}</td>
+  </tr>{% empty %}<tr><td colspan="4">Sin documentos esperados.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+
+{% if revision.otros %}
+<h2>No reconocidos</h2>
+<ul>{% for d in revision.otros %}<li>{% include "solicitudes/_documento.html" %}{% if d.motivo and not d.tipo_corregido %}<small>{{ d.motivo }}</small>{% endif %}</li>{% endfor %}</ul>
+{% endif %}
+{% if revision.sin_clasificar %}
+<h2>Sin analizar</h2>
+<ul>{% for d in revision.sin_clasificar %}<li>{% include "solicitudes/_documento.html" %}</li>{% endfor %}</ul>
+{% endif %}
+
+<h2>Ficheros</h2>
 <div class="tabla"><table>
   <thead><tr><th>Fichero</th><th>Estado</th><th>Páginas</th><th></th></tr></thead>
   <tbody>
@@ -22,25 +58,6 @@
   </tr>{% empty %}<tr><td colspan="4">Sin ficheros todavía.</td></tr>{% endfor %}
   </tbody>
 </table></div>
-<h2>Documentos</h2>
-{% for d in documentos %}
-<section class="documento">
-  <h3>{{ d }}</h3>
-  {% if d.estado == "analizado" %}
-  <p><strong>{{ d.tipo_nombre|default:"No reconocido" }}</strong>{% if d.confianza %} · confianza {{ d.get_confianza_display|lower }}{% endif %}{% if d.motivo %} · {{ d.motivo }}{% endif %}</p>
-  {% if d.varios_documentos %}<p class="aviso">Puede contener varios documentos. Revísalo: solo se ha analizado como uno.</p>{% endif %}
-  {% with valores=d.valores.all %}{% if valores %}
-  <div class="tabla"><table>
-    <thead><tr><th>Campo</th><th>Valor</th><th>Página</th><th>Cita</th><th>Comprobación</th></tr></thead>
-    <tbody>{% for v in valores %}<tr>
-      <td>{{ v.etiqueta }}</td><td>{{ v.valor|default:"No encontrado" }}</td><td>{{ v.pagina|default_if_none:"" }}</td><td>{{ v.cita }}</td>
-      <td>{% if v.literal %}{% if v.problema %}<span class="errorlist">{{ v.problema }}</span>{% else %}Correcta{% endif %}{% endif %}</td>
-    </tr>{% endfor %}</tbody>
-  </table></div>
-  {% endif %}{% endwith %}
-  {% else %}<p>{{ d.get_estado_display }}{% if d.error %}: <span class="errorlist">{{ d.error }}</span>{% endif %}</p>{% endif %}
-  {% if not d.en_curso %}<form method="post" action="{% url 'analizar' d.pk %}">{% csrf_token %}<button>Analizar de nuevo</button></form>{% endif %}
-</section>
-{% empty %}<p>Sin documentos todavía.</p>{% endfor %}
+{% if es_actual %}<form method="post" action="{% url 'analizar_todo' solicitud.numero %}">{% csrf_token %}<p><button>Analizar todo de nuevo</button> Las correcciones se conservan.</p></form>{% endif %}
 {% endif %}
 {% endblock %}

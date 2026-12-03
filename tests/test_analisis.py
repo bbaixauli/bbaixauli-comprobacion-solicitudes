@@ -13,43 +13,11 @@ from solicitudes import analisis
 from solicitudes.models import Documento, Fichero, LlamadaLLM, Pagina, Solicitud, ValorExtraido
 from solicitudes.tasks import analizar_documento, preparar_analisis
 
-from .test_llm_conexion import Servidor
-
 pytestmark = pytest.mark.django_db
 TEXTO = "DOCUMENTO NACIONAL DE IDENTIDAD\nNIF: 12.345.678-Z\nVálido hasta 01/02/2030"
 CITA_NIF = {"valor": "12.345.678-Z", "pagina": 1, "cita": "NIF: 12.345.678-Z"}
 CITA_FECHA = {"valor": "01/02/2030", "pagina": 1, "cita": "Válido hasta 01/02/2030"}
 NADA = {"valor": None, "pagina": None, "cita": None}
-
-
-@pytest.fixture
-def servidor(monkeypatch):
-    monkeypatch.setattr(llm, "ESPERAS", (0, 0))
-    s = Servidor()
-    yield s
-    s.http.shutdown()
-    s.http.server_close()
-
-
-@pytest.fixture
-def config(servidor, db):
-    c = ConfigLLM(pk=1, url=servidor.url, modelo="m", tiempo_maximo=2, concurrencia=1)
-    c.clave = "sk-x"
-    c.save()
-    return c
-
-
-@pytest.fixture
-def dni(tipo):
-    dni = TipoDocumento.objects.create(nombre="DNI", descripcion="Documento de identidad")
-    for i, (clave, t) in enumerate((("nif", "nif"), ("caducidad", "fecha"))):
-        CampoDocumento.objects.create(
-            tipo_documento=dni, clave=clave, etiqueta=clave.title(), tipo=t, orden=i
-        )
-    DocumentoEsperado.objects.create(
-        tipo_expediente=tipo, tipo_documento=dni, descripcion="De quien solicita"
-    )
-    return dni
 
 
 @pytest.fixture
@@ -453,7 +421,7 @@ def test_analizar_de_nuevo(gestor, documento, dni, estado):
 def test_no_se_repite_un_analisis_en_curso(gestor, documento, estado):
     Documento.objects.update(estado=estado)
     r = gestor.post(f"/documentos/{documento.pk}/analizar/", follow=True)
-    assert "ya se está analizando" in r.content.decode()
+    assert "se está analizando. Espera" in r.content.decode()
     assert not ProcrastinateJob.objects.exists()
 
 

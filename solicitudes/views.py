@@ -1,13 +1,20 @@
+from contextlib import contextmanager
+from pathlib import PurePosixPath
+
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
-from .forms import FiltroForm, SubidaForm
+from . import ocr
+from .forms import FiltroForm, SubidaForm, TipoForm
 from .ingesta import ErrorIngesta, ingestar_zip
 from .models import Documento, Fichero, Solicitud
+from .revision import corregir_campos as guardar_campos
+from .revision import datos, fijar_tipo, quitar_tipo, revisar
 from .tasks import analizar_documento, preparar_analisis, procesar_fichero
 
 
@@ -71,12 +78,6 @@ def detalle(request, numero):
     ficheros = (
         envio.ficheros.annotate(leidas=Count("paginas")).order_by("ruta_original") if envio else []
     )
-    documentos = (
-        Documento.objects.filter(fichero__envio=envio)
-        .select_related("fichero")
-        .prefetch_related("valores")
-        .order_by("fichero__ruta_original", "pagina_inicio")
-    )
     return render(
         request,
         "solicitudes/detalle.html",
@@ -85,7 +86,8 @@ def detalle(request, numero):
             "envios": envios,
             "envio": envio,
             "ficheros": ficheros,
-            "documentos": documentos,
+            "revision": revisar(envio) if envio else None,
+            "es_actual": envio is not None and envio == envios.first(),
         },
     )
 
@@ -124,24 +126,169 @@ def reintentar(request, pk):
     return redirect("detalle", fichero.envio.solicitud.numero)
 
 
-@require_POST
-def analizar(request, pk):
+@require_safe
+def pdf(request, pk):
+    """Descarga el original. No se abre en línea: es contenido no confiable."""
+    fichero = _fichero(request, pk)
+    if not fichero.archivo or fichero.estado == Fichero.Estado.NO_PROCESADO:
+        raise Http404
+    nombre = PurePosixPath(fichero.ruta_original).name
+    return _privado(
+        FileResponse(
+            fichero.archivo.open(),
+            as_attachment=True,
+            filename=nombre,
+            content_type="application/pdf",
+        )
+    )
+
+
+@require_safe
+def pagina(request, pk, numero):
+    fichero = _fichero(request, pk)
+    if not fichero.archivo or not 1 <= numero <= (fichero.num_paginas or 0):
+        raise Http404
+    try:
+        imagen = ocr.imagen_pagina(fichero.archivo.path, numero)
+    except ocr.ErrorLectura as e:
+        return HttpResponse(str(e), status=422, content_type="text/plain; charset=utf-8")
+    return _privado(HttpResponse(imagen, content_type="image/png"))
+
+
+def _privado(respuesta):
+    respuesta["Cache-Control"] = "private, no-store"
+    return respuesta
+
+
+# --- Documentos
+
+
+def _documento(request, pk):
     visibles = Solicitud.objects.visibles_para(request.user)
-    documento = get_object_or_404(
-        Documento.objects.select_related("fichero__envio__solicitud"),
+    return get_object_or_404(
+        Documento.objects.select_related(
+            "fichero__envio__solicitud__tipo", "tipo", "tipo_manual", "corregido_por"
+        ),
         pk=pk,
         fichero__envio__solicitud__in=visibles,
     )
-    solicitud = documento.fichero.envio.solicitud
+
+
+@contextmanager
+def _bloqueado(documento):
+    """Documento bloqueado y con datos recientes; None si se está analizando."""
     with transaction.atomic():
-        bloqueado = Documento.objects.select_for_update().get(pk=pk)
-        aceptado = not bloqueado.en_curso
-        if aceptado:
-            preparar_analisis(documento)
-            analizar_documento.defer(documento_id=pk)
-    if aceptado:
-        solicitud.recalcular_estado()
-        messages.success(request, "Se volverá a analizar el documento")
-    else:
-        messages.error(request, "El documento ya se está analizando")
-    return redirect("detalle", solicitud.numero)
+        actual = Documento.objects.select_for_update().get(pk=documento.pk)
+        yield None if actual.en_curso else actual
+
+
+def _reanalizar(documento):
+    preparar_analisis(documento)
+    analizar_documento.defer(documento_id=documento.pk)
+
+
+EN_CURSO = "El documento se está analizando. Espera a que termine."
+
+
+@require_safe
+def documento(request, pk):
+    d = _documento(request, pk)
+    total = d.fichero.num_paginas or 0
+    primera, ultima = d.pagina_inicio or 1, d.pagina_fin or total
+    form = TipoForm(d.fichero.envio.solicitud.tipo, initial={"tipo": d.tipo_efectivo})
+    return render(
+        request,
+        "solicitudes/documento.html",
+        {
+            "documento": d,
+            "solicitud": d.fichero.envio.solicitud,
+            "datos": datos(d),
+            "form": form,
+            "paginas": range(primera, ultima + 1),
+            "version": d.analisis or "",
+        },
+    )
+
+
+@require_POST
+def corregir_tipo(request, pk):
+    d = _documento(request, pk)
+    solicitud = d.fichero.envio.solicitud
+    form = TipoForm(solicitud.tipo, request.POST)
+    deshacer = "deshacer" in request.POST
+    if not deshacer and not form.is_valid():
+        messages.error(request, "Elige un tipo de documento válido")
+        return redirect("revisar", pk)
+    with _bloqueado(d) as actual:
+        if actual is None:
+            messages.error(request, EN_CURSO)
+        elif deshacer:
+            quitar_tipo(actual)
+            _reanalizar(actual)
+            messages.success(request, "Se volverá a clasificar el documento")
+        else:
+            nuevo = form.cleaned_data["tipo"]
+            cambia = nuevo != actual.tipo_efectivo or actual.estado == Documento.Estado.ERROR
+            fijar_tipo(actual, nuevo, request.user)
+            if cambia:
+                _reanalizar(actual)
+                messages.success(request, "Tipo corregido. Se extraerán los datos de nuevo")
+            else:
+                messages.success(request, "Tipo confirmado")
+    solicitud.recalcular_estado()
+    return redirect("revisar", pk)
+
+
+@require_POST
+def corregir_campos(request, pk):
+    d = _documento(request, pk)
+    with _bloqueado(d) as actual:
+        if actual is None:
+            messages.error(request, EN_CURSO)
+        elif request.POST.get("version", "") != str(actual.analisis or ""):
+            messages.error(
+                request, "El documento se ha analizado de nuevo entretanto. Revisa los datos."
+            )
+        elif actual.tipo_efectivo is None:
+            messages.error(request, "Indica antes el tipo de documento")
+        else:
+            enviados = {
+                clave: (
+                    request.POST.get(f"mostrado-{clave}", ""),
+                    request.POST[f"campo-{clave}"].replace("\0", "").strip()[:2000],
+                    f"deshacer-{clave}" in request.POST,
+                )
+                for clave in (dato.clave for dato in datos(actual))
+                if f"campo-{clave}" in request.POST
+            }
+            cambios = guardar_campos(actual, enviados, request.user)
+            messages.success(request, "Correcciones guardadas" if cambios else "Sin cambios")
+    return redirect("revisar", pk)
+
+
+@require_POST
+def analizar(request, pk):
+    d = _documento(request, pk)
+    solicitud = d.fichero.envio.solicitud
+    with _bloqueado(d) as actual:
+        if actual:
+            _reanalizar(actual)
+            messages.success(request, "Se volverá a analizar el documento")
+        else:
+            messages.error(request, EN_CURSO)
+    solicitud.recalcular_estado()
+    return redirect("revisar", pk)
+
+
+@require_POST
+def analizar_todo(request, numero):
+    solicitud = get_object_or_404(Solicitud.objects.visibles_para(request.user), numero=numero)
+    cuantos = 0
+    for d in Documento.objects.filter(fichero__envio=solicitud.envio_actual):
+        with _bloqueado(d) as actual:
+            if actual:
+                _reanalizar(actual)
+                cuantos += 1
+    solicitud.recalcular_estado()
+    messages.success(request, f"Se volverán a analizar {cuantos} documentos")
+    return redirect("detalle", numero)

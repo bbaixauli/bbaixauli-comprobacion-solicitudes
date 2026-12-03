@@ -3,9 +3,17 @@ import re
 import threading
 
 import pytest
+from django.db import connection
+from procrastinate.contrib.django.models import ProcrastinateJob
 
-from configuracion.models import TipoDocumento, TipoExpediente
-from solicitudes.models import Documento, ValorExtraido
+from configuracion.models import (
+    CampoDocumento,
+    ConfigLLM,
+    DocumentoEsperado,
+    TipoDocumento,
+    TipoExpediente,
+)
+from solicitudes.models import Documento
 
 pytestmark = [pytest.mark.navegador, pytest.mark.django_db(transaction=True)]
 
@@ -106,28 +114,96 @@ def test_subir_procesar_y_ver_texto(pagina, tmp_path, datos):
     pagina.wait_for_selector("text=Se volverá a procesar")
 
 
-def test_ver_y_repetir_el_analisis(pagina, crear_fichero):
-    d = Documento.objects.create(
-        fichero=crear_fichero(estado="procesado", num_paginas=2),
-        estado="analizado", tipo_nombre="DNI", confianza="alta", motivo="Figura en el título",
-        varios_documentos=True,
-    )  # fmt: skip
-    ValorExtraido.objects.create(
-        documento=d, clave="nif", etiqueta="NIF", tipo="nif", literal="12.345.678-Z",
-        valor="12345678Z", pagina=1, cita="NIF: 12.345.678-Z", cita_verificada=True, valido=True,
-    )  # fmt: skip
-    ValorExtraido.objects.create(
-        documento=d, clave="iban", etiqueta="IBAN", tipo="iban", literal="ES00", valor="ES00",
-        problema="No se ha encontrado en el documento. No tiene formato de IBAN", orden=1,
-    )  # fmt: skip
-    ValorExtraido.objects.create(documento=d, clave="x", etiqueta="Fecha", tipo="fecha", orden=2)
-    pagina.reload()
+def test_subir_revisar_y_corregir(pagina, tmp_path, datos):
+    """Caso completo con LLM simulado: subir, ver qué falta, corregir y comprobar."""
+    from procrastinate.contrib.django import app
+
+    from . import pdfs
+    from .test_analisis import NADA, clasificacion, responder
+    from .test_ingesta import hacer_zip
+    from .test_llm_conexion import Servidor
+
+    servidor = Servidor()
+    config = ConfigLLM(pk=1, url=servidor.url, modelo="m", concurrencia=1)
+    config.clave = "x"
+    config.save()
+    tipo = TipoExpediente.objects.create(codigo="001234", nombre="Ayuda")
+    tipos = {}
+    for nombre in ("DNI", "Padrón"):
+        t = tipos[nombre] = TipoDocumento.objects.create(nombre=nombre)
+        CampoDocumento.objects.create(tipo_documento=t, clave="nif", etiqueta="NIF", tipo="nif")
+        DocumentoEsperado.objects.create(tipo_expediente=tipo, tipo_documento=t)
+
+    def textual(c):
+        c.drawString(60, 700, "DOCUMENTO NACIONAL DE IDENTIDAD, NIF: 12.345.678-Z")
+
+    contenido = {"a.pdf": pdfs.pdf(pdfs.vacia, textual), "b.pdf": pdfs.pdf(pdfs.textual)}
+    ruta = tmp_path / "2026-001234-000001.zip"
+    ruta.write_bytes(hacer_zip(contenido).getvalue())
+    cita = {"valor": "12.345.678-Z", "pagina": 2, "cita": "NIF: 12.345.678-Z"}
+
+    def clasificar(cuerpo):
+        es_dni = "NACIONAL" in cuerpo["messages"][1]["content"]
+        return clasificacion(f"d{tipos['DNI'].pk}" if es_dni else "otro")
+
+    def extraer(cuerpo):
+        return {"nif": cita if "NACIONAL" in cuerpo["messages"][1]["content"] else NADA}
+
+    responder(servidor, clasificar, extraer)
+
+    def trabajar():
+        while ProcrastinateJob.objects.filter(status="todo").exists():
+            with app.replace_connector(app.connector.get_worker_connector()) as worker:
+                worker.run_worker(wait=False, install_signal_handlers=False, listen_notify=False)
+        connection.close()
+
+    def esperar_worker():
+        hilo = threading.Thread(target=trabajar)
+        hilo.start()
+        hilo.join(60)
+
+    pagina.click("text=Subir ZIP")
+    pagina.set_input_files("[name=ficheros]", ruta)
+    pagina.click("button:text-is('Subir')")
+    pagina.wait_for_selector("text=recibido (versión 1)")
+    esperar_worker()
     pagina.click("a:text-is('2026-001234-000001')")
-    pagina.wait_for_selector("text=12345678Z")
-    pagina.wait_for_selector("text=No encontrado")
+    pagina.wait_for_selector("text=Falta documentación obligatoria")
+    assert pagina.locator("[role=alert] li").all_inner_texts() == ["Padrón"]
     if os.environ.get("CAPTURA"):
         pagina.screenshot(path=os.environ["CAPTURA"], full_page=True)
-    pagina.click("text=Analizar de nuevo")
-    pagina.wait_for_selector("text=Se volverá a analizar")
-    d.refresh_from_db()
-    assert d.estado == "pendiente"
+
+    # Visor: la cita lleva a su página.
+    pagina.click("a:text-is('a.pdf')")
+    pagina.wait_for_function("document.getElementById('visor-imagen').naturalWidth > 100")
+    pagina.click("text=página 2")
+    pagina.wait_for_function(
+        "document.getElementById('visor-imagen').src.endsWith('/paginas/2/')"
+        " && document.getElementById('visor-imagen').complete"
+        " && document.getElementById('visor-imagen').naturalWidth > 100"
+    )
+    if os.environ.get("CAPTURA"):
+        pagina.screenshot(path=os.environ["CAPTURA"] + ".doc.png", full_page=True)
+    pagina.fill("[name=campo-nif]", "00000000T")
+    pagina.click("text=Guardar correcciones")
+    pagina.wait_for_selector("text=Extraído: 12345678Z")
+
+    # Corregir el tipo del no reconocido completa la documentación.
+    pagina.click("text=← 2026-001234-000001")
+    pagina.click("a:text-is('b.pdf') >> nth=0")
+    pagina.select_option("[name=tipo]", label="Padrón")
+    pagina.click("text=Corregir o confirmar tipo")
+    pagina.wait_for_selector("text=Tipo corregido")
+    esperar_worker()
+    pagina.click("text=← 2026-001234-000001")
+    pagina.wait_for_selector("text=Está toda la documentación obligatoria")
+    pagina.wait_for_selector("text=00000000T")
+    servidor.http.shutdown()
+    servidor.http.server_close()
+
+
+def test_visor_con_pagina_ilegible(pagina, crear_fichero):
+    f = crear_fichero(estado="procesado", num_paginas=1, archivo="no-existe")
+    d = Documento.objects.create(fichero=f, estado="analizado")
+    pagina.goto(f"/documentos/{d.pk}/")
+    pagina.wait_for_selector("text=No se puede mostrar la página")

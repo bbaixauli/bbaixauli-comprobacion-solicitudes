@@ -20,3 +20,15 @@ td input:not([type=checkbox]), td select { box-sizing: border-box; width: 100%; 
 .filtro label { display: flex; flex-direction: column; }
 .filtro input, .filtro select { font: inherit; padding: .3rem; }
 pre { padding: 1rem; background: #fff; border: 1px solid #d5dae1; border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
+main.ancho { max-width: 100rem; }
+.revision { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+@media (min-width: 60rem) { .revision { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } .visor { position: sticky; top: 1rem; align-self: start; } }
+.visor img { width: 100%; border: 1px solid #d5dae1; background: #fff; }
+.campo { margin-bottom: 1rem; }
+.campo > label { display: block; font-weight: 600; }
+.campo > input { box-sizing: border-box; width: 100%; padding: .4rem; font: inherit; }
+.campo p { margin: .2rem 0; overflow-wrap: anywhere; }
+.datos { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .1rem .75rem; }
+.datos dt { font-weight: 600; }
+.datos dd { margin: 0; overflow-wrap: anywhere; }
