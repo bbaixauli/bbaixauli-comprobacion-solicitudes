@@ -70,6 +70,17 @@ def imagen_pagina(ruta, numero):
         return imagen.read_bytes()
 
 
+def imagen_llm(ruta, numero, lado):
+    """JPEG de una página, sin metadatos, o None si no se puede generar."""
+    with tempfile.TemporaryDirectory() as carpeta:
+        imagen = Path(carpeta) / "pagina.jpg"
+        try:
+            _extraer("llm", ruta, numero, imagen, lado)
+            return imagen.read_bytes()
+        except (ErrorLectura, OSError):
+            return None
+
+
 def _reconocer(imagen, psm, *salida):
     orden = ["tesseract", str(imagen), "-", "-l", settings.OCR_IDIOMAS, "--psm", str(psm), *salida]
     return _ejecutar(orden, TIEMPO_OCR)

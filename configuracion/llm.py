@@ -1,6 +1,9 @@
+import base64
+import io
 import json
 import logging
 import re
+import secrets
 import ssl
 import time
 from contextlib import contextmanager
@@ -9,6 +12,7 @@ from dataclasses import dataclass
 import httpx2
 import openai
 from django.db import connection
+from PIL import Image, ImageDraw, ImageFont
 
 from cuentas.cifrado import ErrorCifrado
 
@@ -22,9 +26,10 @@ BLOQUEO = 74100
 class LLMNoDisponible(Exception):
     """El mensaje se muestra al usuario: no debe contener secretos ni documentos."""
 
-    def __init__(self, mensaje, transitorio=False):
+    def __init__(self, mensaje, transitorio=False, codigo=None):
         super().__init__(mensaje)
         self.transitorio = transitorio
+        self.codigo = codigo  # HTTP, si el servidor ha contestado con un error
 
 
 class RespuestaInvalida(LLMNoDisponible):
@@ -43,6 +48,7 @@ class Llamada:
     intento: int = 1
     tokens_entrada: int | None = None
     tokens_salida: int | None = None
+    imagenes: int = 0
     duracion_ms: int = 0
     error: str = ""
 
@@ -82,7 +88,7 @@ def _errores():
         ) from e
     except openai.APIStatusError as e:
         transitorio = e.status_code in (408, 409, 429) or e.status_code >= 500
-        raise LLMNoDisponible(_mensaje_http(e.status_code), transitorio) from e
+        raise LLMNoDisponible(_mensaje_http(e.status_code), transitorio, e.status_code) from e
     except (openai.OpenAIError, ValueError, TypeError) as e:
         log.warning("Respuesta inesperada del LLM: %s", type(e).__name__)
         raise LLMNoDisponible(
@@ -175,6 +181,15 @@ def _llamar(cliente, config, mensajes, esquema, llamada):
     return sin_razonamiento(contenido) if esquema is None else leer_json(contenido)
 
 
+def _contar(mensajes):
+    return sum(
+        parte["type"] == "image_url"
+        for m in mensajes
+        if isinstance(m["content"], list)
+        for parte in m["content"]
+    )
+
+
 def completar(config, operacion, mensajes, esquema, validar, registrar=lambda llamada: None):
     """Pide un JSON (o texto, sin esquema), reintentando los fallos pasajeros.
 
@@ -186,7 +201,7 @@ def completar(config, operacion, mensajes, esquema, validar, registrar=lambda ll
         sistema = f"{mensajes[0]['content']}\n\nResponde solo con un JSON según este esquema:\n"
         mensajes = [{"role": "system", "content": sistema + texto}, *mensajes[1:]]
     for intento in range(1, INTENTOS + 1):
-        llamada = Llamada(operacion, config.modelo, intento)
+        llamada = Llamada(operacion, config.modelo, intento, imagenes=_contar(mensajes))
         try:
             with _errores(), crear_cliente(config) as cliente, _turno(config):
                 inicio = time.monotonic()
@@ -226,10 +241,14 @@ def probar(config):
         admitidos = [
             str(formato.label) for formato in config.Formato if _admite(cliente, config, formato)
         ]
+        imagenes = "admitidas" if _ve(cliente, config) else "no admitidas"
         contexto = _contexto(cliente, config)
     formatos = ", ".join(admitidos) if admitidos else "ninguno"
     texto = f"{contexto} tokens" if contexto else "no informado por el servidor"
-    return f"Conexión correcta. Salida JSON admitida: {formatos}. Contexto: {texto}."
+    return (
+        f"Conexión correcta. Salida JSON admitida: {formatos}. Imágenes: {imagenes}. "
+        f"Contexto: {texto}."
+    )
 
 
 def _admite(cliente, config, formato):
@@ -246,6 +265,29 @@ def _admite(cliente, config, formato):
     except (LLMNoDisponible, openai.OpenAIError, ValueError, TypeError):
         return False
     return datos == {"ciudad": "Valencia"}
+
+
+def _ve(cliente, config):
+    """Si el modelo lee un número que solo está en una imagen. No basta con que la acepte."""
+    numero = str(secrets.randbelow(90000) + 10000)
+    im = Image.new("RGB", (400, 160), "white")
+    ImageDraw.Draw(im).text((60, 40), numero, fill="black", font=ImageFont.load_default(80))
+    b = io.BytesIO()
+    im.save(b, "JPEG", quality=90)
+    url = "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode()
+    contenido = [
+        {"type": "text", "text": "¿Qué número hay en la imagen? Responde solo con sus cifras."},
+        {"type": "image_url", "image_url": {"url": url}},
+    ]
+    try:
+        r = cliente.chat.completions.create(
+            model=config.modelo,
+            messages=[{"role": "user", "content": contenido}],
+            max_tokens=config.max_salida,
+        )
+        return numero in sin_razonamiento(r.choices[0].message.content)
+    except (openai.OpenAIError, ValueError, TypeError, AttributeError, IndexError):
+        return False
 
 
 def _contexto(cliente, config):

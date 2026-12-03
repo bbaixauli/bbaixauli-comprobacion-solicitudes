@@ -3,6 +3,7 @@
     python -m solicitudes.extraccion info FICHERO
     python -m solicitudes.extraccion pagina FICHERO NUMERO IMAGEN
     python -m solicitudes.extraccion imagen FICHERO NUMERO IMAGEN
+    python -m solicitudes.extraccion llm FICHERO NUMERO JPEG LADO
     python -m solicitudes.extraccion girar IMAGEN GRADOS DESTINO
 
 Escribe JSON en la salida estándar. Con «pagina», genera IMAGEN si hace falta OCR.
@@ -116,6 +117,17 @@ def ver_pagina(ruta, numero, imagen):
     return {}
 
 
+def ver_para_llm(ruta, numero, imagen, lado):
+    pdf = abrir(ruta)
+    pagina = cargar_pagina(pdf, numero)
+    try:
+        ancho, alto = pagina.get_size()
+        im = pagina.render(scale=lado / max(ancho, alto, 1)).to_pil().convert("RGB")
+    except pdfium.PdfiumError as e:
+        raise ErrorPDF("La página está dañada") from e
+    im.save(imagen, "JPEG", quality=85)
+
+
 def main(args):
     resource.setrlimit(resource.RLIMIT_AS, (MEMORIA, MEMORIA))
     orden, ruta = args[0], args[1]
@@ -130,6 +142,13 @@ def main(args):
             if orden == "info":
                 total = imagenes.numero_paginas(ruta, formato) if es_imagen else len(abrir(ruta))
                 resultado = {"paginas": total}
+            elif orden == "llm":
+                lado = int(args[4])
+                if es_imagen:
+                    imagenes.para_llm(ruta, formato, int(args[2]), args[3], lado)
+                else:
+                    ver_para_llm(ruta, int(args[2]), args[3], lado)
+                resultado = {}
             elif es_imagen:
                 dibujar_imagen = imagenes.para_visor if orden == "imagen" else imagenes.para_ocr
                 dibujar_imagen(ruta, formato, int(args[2]), args[3])

@@ -59,6 +59,8 @@ Con expedientes reales etiquetados, **fuera del repositorio**. Requiere el LLM y
 uv run python manage.py evaluar /ruta/carpeta --minimo-tipos 90 --minimo-campos 85
 ```
 
+Con `--vision nunca`, `ocr` o `siempre` se compara el acierto sin cambiar la configuración.
+
 `/ruta/carpeta` contiene los ZIP y `etiquetas.json`:
 
 ```json
