@@ -290,3 +290,18 @@ def test_borrar_varios_tipos_de_documento(pagina):
     pagina.click("button:text-is('Borrar')")
     pagina.wait_for_selector("text=Borrados: 2")
     assert list(TipoDocumento.objects.values_list("nombre", flat=True)) == ["C"]
+
+
+def test_importar_configuracion_desde_excel(pagina, tmp_path):
+    from configuracion import excel
+
+    TipoDocumento.objects.create(nombre="DNI")
+    ruta = tmp_path / "config.xlsx"
+    ruta.write_bytes(excel.exportar())
+    TipoDocumento.objects.all().delete()
+    pagina.goto("/admin/documentos/")
+    pagina.click("text=Importar")
+    pagina.set_input_files("[name=fichero]", str(ruta))
+    pagina.click("button:text-is('Importar')")
+    pagina.wait_for_selector("text=Importado. Documentos: 1 nuevos")
+    assert TipoDocumento.objects.get().nombre == "DNI"

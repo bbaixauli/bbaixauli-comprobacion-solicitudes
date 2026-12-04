@@ -68,6 +68,18 @@ class TipoExpedienteForm(forms.ModelForm):
         return prompt
 
 
+class ImportarForm(forms.Form):
+    fichero = forms.FileField(
+        label="Fichero de Excel (.xlsx)",
+        widget=forms.ClearableFileInput(attrs={"accept": ".xlsx"}),
+    )
+    confirmar = forms.BooleanField(
+        label="Si cambia algún plazo de conservación, confirmo el borrado de las solicitudes ya "
+        "vencidas",
+        required=False,
+    )
+
+
 class ClonarForm(forms.ModelForm):
     class Meta:
         model = TipoExpediente

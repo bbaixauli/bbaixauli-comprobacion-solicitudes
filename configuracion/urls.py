@@ -14,6 +14,9 @@ urlpatterns = [
     path("documentos/nuevo/", views.documento, name="documento_nuevo"),
     path("documentos/<int:pk>/", views.documento, name="documento"),
     path("documentos/<int:pk>/borrar/", views.documento_borrar, name="documento_borrar"),
+    path("excel/exportar/", views.excel_exportar, name="excel_exportar"),
+    path("excel/plantilla/", views.excel_plantilla, name="excel_plantilla"),
+    path("excel/importar/", views.excel_importar, name="excel_importar"),
     path("llm/", views.config_llm, name="config_llm"),
     path("limites/", views.limites, name="limites"),
 ]

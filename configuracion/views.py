@@ -3,19 +3,22 @@ import logging
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Count, ProtectedError
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_safe
 
 from auditoria.registro import registrar
 from config.tls import CANoValida
 from cuentas.permisos import solo_admin
 
-from . import llm
+from . import excel, llm
 from .forms import (
     CamposFormSet,
     ClonarForm,
     ConfigLLMForm,
     EsperadosFormSet,
+    ImportarForm,
     LimitesForm,
     TipoDocumentoForm,
     TipoExpedienteForm,
@@ -214,6 +217,84 @@ def documentos_borrar(request):
         "documento_borrar",
         "borrar tipo de documento",
         "los usa algún tipo de expediente o alguna corrección",
+    )
+
+
+# --- Excel
+
+
+def _descarga_excel(request, generar, nombre, volver):
+    try:
+        contenido = generar()
+    except excel.ErrorExportacion as e:
+        messages.error(request, f"No se puede exportar: {e}")
+        return redirect(volver)
+    respuesta = HttpResponse(contenido, content_type=excel.TIPO_XLSX)
+    respuesta["Content-Disposition"] = f'attachment; filename="{nombre}.xlsx"'
+    return respuesta
+
+
+@solo_admin
+@require_safe
+def excel_exportar(request):
+    tablas = request.GET.get("tablas")
+    if tablas not in excel.TABLAS:
+        tablas = "todo"
+    return _descarga_excel(
+        request,
+        lambda: excel.exportar(tablas),
+        f"configuracion-{tablas}-{timezone.localdate().isoformat()}",
+        "documentos" if tablas == "documentos" else "expedientes",
+    )
+
+
+@solo_admin
+@require_safe
+def excel_plantilla(request):
+    return _descarga_excel(
+        request, lambda: excel.exportar(None), "plantilla-configuracion", "expedientes"
+    )
+
+
+@solo_admin
+@formulario
+def excel_importar(request):
+    # Enlazado siempre con POST: un envío sin fichero llega con request.POST vacío.
+    enviado = request.method == "POST"
+    form = ImportarForm(request.POST, request.FILES) if enviado else ImportarForm()
+    errores = []
+    if enviado:
+        if getattr(request, "ficheros_grandes", None):
+            form.add_error(None, "El fichero supera el tamaño máximo de subida.")
+        elif form.is_valid():
+            try:
+                # Importación y registro juntos: no hay cambios sin rastro.
+                with transaction.atomic():
+                    resumen = excel.importar(
+                        form.cleaned_data["fichero"], form.cleaned_data["confirmar"]
+                    )
+                    registrar(
+                        "importar configuración",
+                        request.user,
+                        request,
+                        objeto="excel_importar",
+                        detalle=str(resumen)[:200],
+                    )
+            except excel.ErrorImportacion as e:
+                errores = e.errores
+            else:
+                log.info("Configuración importada por el usuario %s: %s", request.user.pk, resumen)
+                messages.success(request, f"Importado. {resumen}")
+                return redirect("excel_importar")
+    return render(
+        request,
+        "configuracion/importar.html",
+        {
+            "form": form,
+            "errores": errores[: excel.MAX_ERRORES_VISIBLES],
+            "num_errores": len(errores),
+            "ocultos": max(0, len(errores) - excel.MAX_ERRORES_VISIBLES),
+        },
     )
 
 

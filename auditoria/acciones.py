@@ -24,6 +24,7 @@ ACCIONES = {
     "documento_nuevo": (None, "crear tipo de documento"),
     "documento": (None, "editar tipo de documento"),
     "documento_borrar": (None, "borrar tipo de documento"),
+    "excel_exportar": ("exportar configuración", None),
     "config_llm": (None, "configurar LLM"),
     "limites": (None, "configurar límites"),
     "config_ldap": (None, "configurar directorio"),
@@ -36,10 +37,12 @@ ACCIONES = {
     "auditoria": ("consultar auditoría", None),
 }
 # Listados y formularios vacíos, o lo que se registra en otro sitio: el acceso, con señales; las
-# aportaciones y la API, en su código (no hay usuario), y el borrado de varios, uno a uno.
+# aportaciones y la API, en su código (no hay usuario); el borrado de varios, uno a uno, y la
+# importación, con su resumen. La plantilla vacía no tiene datos.
 SIN_REGISTRO = {
     "inicio", "subir", "aportar", "entrar", "salir", "salud", "expedientes", "documentos", "estado",
     "api_envios", "api_envio", "expedientes_borrar", "documentos_borrar",
+    "excel_importar", "excel_plantilla",
 }  # fmt: skip
 # Consultas repetidas en poco tiempo (recargas, páginas de un visor) se registran una vez.
 REPETICION_MINUTOS = 10
