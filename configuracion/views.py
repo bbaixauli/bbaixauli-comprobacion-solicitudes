@@ -109,6 +109,12 @@ def _borrar_varios(request, modelo, volver, uno, accion, en_uso):
     return redirect(volver)
 
 
+@solo_admin
+@require_safe
+def administracion(request):
+    return render(request, "configuracion/administracion.html")
+
+
 # --- Tipos de expediente
 
 

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block titulo %}Estado{% endblock %}
 {% block ancho %}ancho{% endblock %}
 {% block contenido %}
 <h1>Estado</h1>
@@ -9,9 +10,10 @@
 <form method="post" action="{% url 'recuperar' %}">{% csrf_token %}<button>Recuperar ahora</button></form>
 {% if caducan %}<p class="aviso">Tokens de la API que caducan en 30 días: {% for t in caducan %}{{ t.nombre }} ({{ t.caduca|date:"d/m/Y" }}){% if not forloop.last %}, {% endif %}{% endfor %}. <a href="{% url 'tokens' %}">Renovarlos</a></p>{% endif %}
 <h2>Cola</h2>
-<div class="tabla"><table>
-  <thead><tr><th>Cola</th><th>En espera</th><th>En marcha</th></tr></thead>
-  <tbody>{% for c in colas %}<tr><td>{{ c.queue_name }}</td><td>{{ c.espera }}</td><td>{{ c.marcha }}</td></tr>{% empty %}<tr><td colspan="3">Sin tareas.</td></tr>{% endfor %}</tbody>
+<div class="tabla" tabindex="0" role="region" aria-label="Cola de tareas"><table>
+  <caption class="oculto">Cola de tareas</caption>
+  <thead><tr><th scope="col">Cola</th><th scope="col" class="num">En espera</th><th scope="col" class="num">En marcha</th></tr></thead>
+  <tbody>{% for c in colas %}<tr><td>{{ c.queue_name }}</td><td class="num">{{ c.espera }}</td><td class="num">{{ c.marcha }}</td></tr>{% empty %}<tr><td colspan="3">Sin tareas.</td></tr>{% endfor %}</tbody>
 </table></div>
 <h2>LLM, últimas 24 horas</h2>
 <p>Llamadas: {{ llm.total }} · con error: {{ llm.errores }} · tokens de entrada: {{ llm.entrada|default_if_none:0 }} · de salida: {{ llm.salida|default_if_none:0 }}{% if llm.media %} · duración media: {{ llm.media|floatformat:0 }} ms{% endif %}</p>
@@ -19,8 +21,9 @@
 <p>{% if disco %}Ocupado: {{ disco.porcentaje }} % · libre: {{ disco.libre|filesizeformat }}{% if disco.porcentaje >= 90 %} <strong class="errorlist">queda poco espacio</strong>{% endif %}{% else %}No se puede consultar.{% endif %}</p>
 <p>Solicitudes que vencen en 30 días: <a href="{% url 'conservacion' %}">{{ vencen }}</a></p>
 <h2>Errores</h2>
-<div class="tabla"><table>
-  <thead><tr><th>Expediente</th><th>Elemento</th><th>Error</th></tr></thead>
+<div class="tabla" tabindex="0" role="region" aria-label="Errores"><table>
+  <caption class="oculto">Errores</caption>
+  <thead><tr><th scope="col">Expediente</th><th scope="col">Elemento</th><th scope="col">Error</th></tr></thead>
   <tbody>{% for e in errores %}<tr><td><a href="{% url 'detalle' e.numero %}">{{ e.numero }}</a></td><td>{{ e.tipo }} {{ e.pk }}</td><td>{{ e.error }}</td></tr>{% empty %}<tr><td colspan="3">Sin errores.</td></tr>{% endfor %}</tbody>
 </table></div>
 <h2>Tareas fallidas</h2>

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
+{% block titulo %}{{ informe }}{% endblock %}
 {% load static %}
-{% block cabecera %}{% if informe.en_curso %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
 {% block contenido %}
 <p><a href="{% url 'detalle' informe.solicitud.numero %}">← {{ informe.solicitud.numero }}</a></p>
 <h1>{{ informe }}</h1>
@@ -10,13 +10,14 @@
 {% if desactualizado %}<p class="aviso">Los datos de la solicitud han cambiado desde este informe. Puedes generar otro.</p>{% endif %}
 {% if sin_respaldo %}<div class="aviso error" role="alert">El texto contiene datos que no figuran en la información utilizada. Compruébalos:
   <ul>{% for x in sin_respaldo %}<li>{{ x }}</li>{% endfor %}</ul></div>{% endif %}
-{% if informe.en_curso %}<p>Se está generando. La página se actualizará sola.</p>
+{% if informe.en_curso %}{% include "_refresco.html" with texto="Se está generando el informe." segundos=5 %}
 {% elif informe.estado == "error" %}<form method="post" action="{% url 'reintentar_informe' informe.pk %}">{% csrf_token %}<button>Reintentar</button></form>
 {% else %}
 <h2>Documentación</h2>
 <p><small>Según los datos revisados; no la redacta el modelo ni se puede editar. Se incluye al copiar.</small></p>
-<div class="tabla"><table>
-  <thead><tr><th>Documento</th><th>Obligatorio</th><th>Aportado</th></tr></thead>
+<div class="tabla" tabindex="0" role="region" aria-label="Documentación"><table>
+  <caption class="oculto">Documentación</caption>
+  <thead><tr><th scope="col">Documento</th><th scope="col">Obligatorio</th><th scope="col">Aportado</th></tr></thead>
   <tbody>{% for e in tabla %}<tr><td>{{ e.tipo }}</td><td>{{ e.obligatorio|yesno:"Sí,No" }}</td>
     <td>{% for d in e.documentos %}<div>{{ d.nombre }} <small>({{ d.origen }})</small></div>{% empty %}{% if e.falta %}<strong class="errorlist">Falta</strong>{% else %}No aportado{% endif %}{% endfor %}</td></tr>
   {% empty %}<tr><td colspan="3">Sin documentos esperados.</td></tr>{% endfor %}</tbody>

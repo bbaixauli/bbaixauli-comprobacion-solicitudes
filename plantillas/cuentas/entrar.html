@@ -1,9 +1,11 @@
 {% extends "base.html" %}
+{% block titulo %}Entrar{% endblock %}
 {% block contenido %}
-<h1>Comprobación de solicitudes</h1>
+<h1>Entrar</h1>
+<p>Uso reservado al personal autorizado. La actividad queda registrada.</p>
 <form method="post" class="ficha">{% csrf_token %}
   {{ form.as_p }}
   <input type="hidden" name="next" value="{{ next }}">
-  <button>Entrar</button>
+  <button class="boton">Entrar</button>
 </form>
 {% endblock %}

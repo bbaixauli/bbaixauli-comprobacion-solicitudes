@@ -496,6 +496,8 @@ def test_lo_no_visible(redactor, solicitud, gestor, monkeypatch):
 
 def test_un_informe_en_curso_se_actualiza_solo(solicitud, gestor):
     gestor.post(RUTA + "informes/")
-    assert 'http-equiv="refresh"' in pagina(gestor, Informe.objects.get())
+    # Con refrescar.js y un botón para pausarlo, no con <meta refresh> (WCAG 2.2.1).
+    html = pagina(gestor, Informe.objects.get())
+    assert "refrescar.js" in html and "data-pausar" in html and 'http-equiv="refresh"' not in html
     Informe.objects.update(estado="listo")
-    assert 'http-equiv="refresh"' not in pagina(gestor, Informe.objects.get())
+    assert "refrescar.js" not in pagina(gestor, Informe.objects.get())

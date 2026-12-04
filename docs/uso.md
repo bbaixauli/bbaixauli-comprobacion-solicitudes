@@ -29,6 +29,7 @@ Abre un documento. A la izquierda está la página y a la derecha, sus datos; ca
 - **Los datos han cambiado**: genera otro.
 
 ## Administradores
+Las pantallas de administración están agrupadas en **Administración**, en la barra de navegación.
 
 ### Tipos de documento
 Catálogo común a todos los expedientes: cambiar los campos de «DNI» afecta a todos los que lo usan.

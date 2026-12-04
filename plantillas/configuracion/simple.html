@@ -1,9 +1,10 @@
 {% extends "base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
 {% block contenido %}
 <h1>{{ titulo }}</h1>
 <form method="post" class="ficha" autocomplete="off">{% csrf_token %}
   {{ form.as_p }}
-  <button name="guardar">Guardar</button>
+  <button class="boton" name="guardar">Guardar</button>
   {% if probar %}<button name="probar">Probar conexión</button>
   <button name="diagnosticar">Diagnosticar</button>{% endif %}
 </form>

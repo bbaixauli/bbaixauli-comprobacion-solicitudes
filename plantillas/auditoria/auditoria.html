@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block titulo %}Auditoría{% endblock %}
 {% block ancho %}ancho{% endblock %}
 {% block contenido %}
 <h1>Auditoría</h1>
@@ -6,8 +7,9 @@
   {% for c in filtro %}<label>{{ c.label }} {{ c }}{{ c.errors }}</label>{% endfor %}
   <button>Filtrar</button>
 </form>
-<div class="tabla"><table>
-  <thead><tr><th>Fecha</th><th>Usuario</th><th>IP</th><th>Acción</th><th>Expediente</th><th>Objeto</th><th>Detalle</th></tr></thead>
+<div class="tabla" tabindex="0" role="region" aria-label="Eventos"><table>
+  <caption class="oculto">Eventos</caption>
+  <thead><tr><th scope="col">Fecha</th><th scope="col">Usuario</th><th scope="col">IP</th><th scope="col">Acción</th><th scope="col">Expediente</th><th scope="col">Objeto</th><th scope="col">Detalle</th></tr></thead>
   <tbody>
   {% for e in pagina %}<tr>
     <td>{{ e.fecha|date:"d/m/Y H:i:s" }}</td><td>{{ e.nombre|default:"(aplicación o desconocido)" }}</td><td>{{ e.ip|default_if_none:"" }}</td>

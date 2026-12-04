@@ -3,8 +3,9 @@
 <ul>{% for p in diagnostico.pasos %}<li>{% if p.bien %}✓{% else %}✗{% endif %} <strong>{{ p.nombre }}:</strong> <span{% if not p.bien %} class="errorlist"{% endif %}>{{ p.texto }}</span></li>{% endfor %}</ul>
 {% for c in diagnostico.consejos %}<p class="aviso">{{ c }}</p>{% endfor %}
 {% if diagnostico.certificados %}<h3>Certificados que presenta el servidor</h3>
-<div class="tabla"><table>
-  <thead><tr><th>Sujeto</th><th>Emisor</th><th>Nombres</th><th>Validez</th><th>Huella SHA-256</th></tr></thead>
+<div class="tabla" tabindex="0" role="region" aria-label="Certificados que presenta el servidor"><table>
+  <caption class="oculto">Certificados que presenta el servidor</caption>
+  <thead><tr><th scope="col">Sujeto</th><th scope="col">Emisor</th><th scope="col">Nombres</th><th scope="col">Validez</th><th scope="col">Huella SHA-256</th></tr></thead>
   <tbody>{% for c in diagnostico.certificados %}<tr><td>{{ c.sujeto }}</td><td>{{ c.emisor }}</td><td>{{ c.nombres|join:", " }}</td><td>{{ c.desde|date:"d/m/Y" }} – {{ c.hasta|date:"d/m/Y" }}</td><td><code>{{ c.huella }}</code></td></tr>{% endfor %}</tbody>
 </table></div>{% endif %}
 <p><small>No se han enviado claves ni datos. Estos valores aún no se han guardado.</small></p>

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block titulo %}Separar {{ fichero.ruta_original }}{% endblock %}
 {% block ancho %}ancho{% endblock %}
 {% block contenido %}
 <p><a href="{% url 'detalle' solicitud.numero %}">← {{ solicitud.numero }}</a></p>

@@ -1,4 +1,5 @@
 import os
+import tomllib
 from pathlib import Path
 
 from cryptography.fernet import Fernet
@@ -36,6 +37,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.forms",
     "procrastinate.contrib.django",
     "auditoria",
     "cuentas",
@@ -70,10 +72,17 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "config.contexto.aplicacion",
             ]
         },
     }
 ]
+
+# Plantillas propias de formulario: etiqueta con «(obligatorio)» y resumen de errores.
+FORM_RENDERER = "django.forms.renderers.TemplatesSetting"
+NOMBRE_APLICACION = "Comprobación de solicitudes"
+with open(BASE_DIR / "pyproject.toml", "rb") as _f:
+    VERSION = tomllib.load(_f)["project"]["version"]
 
 DATABASES = {
     "default": {

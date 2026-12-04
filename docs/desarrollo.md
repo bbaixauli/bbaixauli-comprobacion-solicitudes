@@ -22,7 +22,7 @@ Algunas se omiten si falta su entorno:
 ```sh
 # Active Directory (Samba) en contenedor
 bash tests/ad/preparar.sh /tmp/ca.pem && AD_PRUEBAS_CA=/tmp/ca.pem uv run pytest
-# Navegador; NAVEGADOR=ruta usa un Chromium ya instalado
+# Navegador, incluida la accesibilidad con axe-core; NAVEGADOR=ruta usa un Chromium ya instalado
 uv run playwright install chromium && NAVEGADOR=1 uv run pytest -m navegador
 # Recorrido completo con Compose: ingesta, informe, copia y restauración
 docker compose up --build -d --wait web worker worker-llm
@@ -53,6 +53,8 @@ Dos pruebas obligan a completar listas al añadir una URL: la matriz de permisos
 - **LLM**: el texto de los documentos va entre marcas imprevisibles y su respuesta se valida. Lo que pueda calcular el código no se pregunta al modelo.
 - **Registros**: sin documentos, secretos ni lo que escribe una persona al entrar.
 - **Plantillas**: sin código ni estilos en línea; la política de seguridad los bloquea.
+- **Estilos**: siguen el manual de estilos para aplicaciones internas. En `estaticos/estilo.css` solo se usan los tokens (`var(--color-…)`, `var(--fuente)`), nunca colores literales. Cada página define `{% block titulo %}` y tiene un único `<h1>`; cada tabla, `<caption>` y `scope` en las cabeceras. Las pruebas de `tests/test_estructura.py` y `tests/test_accesibilidad.py` (axe-core) lo comprueban en todas las pantallas.
+- **Formularios**: `{{ form.as_p }}` usa las plantillas de `plantillas/django/forms/`, que marcan los campos obligatorios y añaden el resumen de errores. No hace falta repetirlo en cada formulario.
 
 ## Medir la calidad
 Con expedientes reales etiquetados, **fuera del repositorio**. Requiere el LLM y los tipos configurados. No guarda documentos ni resultados, pero los envía al LLM.

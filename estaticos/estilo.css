@@ -1,38 +1,139 @@
-body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1d2733; background: #f6f7f9; }
-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1rem; padding: .75rem 1rem; background: #1f3a5f; color: #fff; }
-header a { color: #fff; margin-right: 1rem; }
-main { max-width: 60rem; margin: 0 auto; padding: 1rem; }
-.ficha { max-width: 36rem; padding: 1rem; background: #fff; border: 1px solid #d5dae1; border-radius: 6px; }
-.ficha label { display: block; font-weight: 600; }
-.ficha input:not([type=checkbox]), .ficha select, .ficha textarea { box-sizing: border-box; width: 100%; padding: .4rem; font: inherit; }
-.helptext { display: block; font-size: .85rem; color: #56616f; }
-.errorlist, .aviso.error { color: #a11; }
-.aviso { padding: .5rem 1rem; background: #fff; border: 1px solid currentColor; border-radius: 6px; }
-.aviso.success { color: #17632f; }
-button { padding: .35rem .9rem; font: inherit; cursor: pointer; }
-.ficha.ancha { max-width: none; }
-.boton { display: inline-block; padding: .35rem .9rem; background: #1f3a5f; color: #fff; border: 0; border-radius: 4px; text-decoration: none; }
-.tabla { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; background: #fff; }
-th, td { padding: .4rem .6rem; border: 1px solid #d5dae1; text-align: left; vertical-align: top; }
-td input:not([type=checkbox]), td select { box-sizing: border-box; width: 100%; min-width: 6rem; font: inherit; }
-.filtro { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: end; margin-bottom: 1rem; }
-.filtro label { display: flex; flex-direction: column; }
-.filtro input, .filtro select { font: inherit; padding: .3rem; }
-pre { padding: 1rem; background: #fff; border: 1px solid #d5dae1; border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Estilos según el manual de estilos para aplicaciones internas (tokens, §3.1).
+   Los componentes usan solo variables: /tema.css puede sustituir sus valores. */
+:root {
+  --color-marca: #1f3a5f;
+  --color-marca-oscuro: #142840;
+  --color-enlace: #1f4f8a;
+  --color-marca-suave: #eaf0f7;
+  --color-texto: #1d2733;
+  --color-texto-secundario: #56616f;
+  --color-borde-control: #7b8594;
+  --color-fondo: #f6f7f9;
+  --color-fondo-alt: #ffffff;
+  --color-foco: #005fcc;
+  --color-error: #b3261e;
+  --color-exito: #17632f;
+  --color-aviso: #8a5a00;
+  --color-info: #0b5c8a;
+  --color-sobre-marca: #ffffff;
+  --color-separador: color-mix(in srgb, var(--color-borde-control) 45%, var(--color-fondo-alt));
+  --fuente: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  --fuente-mono: ui-monospace, Consolas, monospace;
+  --radio-control: 4px;
+  --radio-tarjeta: 8px;
+}
+
+/* --- Base */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { display: flex; flex-direction: column; min-height: 100vh; margin: 0; font-family: var(--fuente); font-size: 1rem; line-height: 1.5; color: var(--color-texto); background: var(--color-fondo); }
+h1 { font-size: 1.75rem; line-height: 1.25; margin: 1rem 0 .75rem; }
+h2 { font-size: 1.375rem; line-height: 1.3; margin: 1.5rem 0 .5rem; }
+h3 { font-size: 1.125rem; line-height: 1.35; margin: 1.25rem 0 .5rem; }
+small, .helptext { font-size: .875rem; line-height: 1.45; }
+small, .helptext, .secundario { color: var(--color-texto-secundario); }
+a { color: var(--color-enlace); text-decoration: underline; text-underline-offset: .15em; }
+a:hover { color: var(--color-marca-oscuro); }
+code, pre, kbd { font-family: var(--fuente-mono); }
+img { max-width: 100%; }
 [hidden] { display: none !important; }
-main.ancho { max-width: 100rem; }
-.revision { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
-@media (min-width: 60rem) { .revision { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } .visor { position: sticky; top: 1rem; align-self: start; } }
-.visor img { width: 100%; border: 1px solid #d5dae1; background: #fff; }
+:focus-visible { outline: 2px solid var(--color-foco); outline-offset: 2px; }
+.oculto { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* --- Estructura (§4.1) */
+.saltar { position: absolute; left: 1rem; top: -10rem; z-index: 10; padding: .5rem 1rem; background: var(--color-fondo-alt); color: var(--color-enlace); border-radius: var(--radio-control); }
+.saltar:focus { top: .5rem; }
+.cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; min-height: 3.5rem; padding: .5rem 1rem; background: var(--color-marca); color: var(--color-sobre-marca); }
+.cabecera a, .cabecera button { color: var(--color-sobre-marca); }
+.cabecera :focus-visible { outline-color: var(--color-sobre-marca); }
+.marca { display: flex; align-items: center; gap: .75rem; font-weight: 700; font-size: 1.125rem; text-decoration: none; }
+/* Zona de protección alrededor del logo (A/4 de su altura). */
+.marca img { display: block; height: 2.5rem; width: auto; margin: .625rem 0; }
+.usuario { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: 0; }
+.usuario button { background: transparent; border-color: var(--color-sobre-marca); }
+.usuario button:hover { background: var(--color-marca-oscuro); color: var(--color-sobre-marca); }
+.navegacion { background: var(--color-fondo-alt); border-bottom: 1px solid var(--color-separador); }
+.navegacion ul { display: flex; flex-wrap: wrap; gap: 0 .25rem; max-width: 80rem; margin: 0 auto; padding: 0 1rem; list-style: none; }
+.navegacion a { display: block; padding: .625rem 1rem; color: var(--color-texto); text-decoration: none; border-bottom: 4px solid transparent; }
+.navegacion a:hover { color: var(--color-enlace); text-decoration: underline; }
+.navegacion a[aria-current] { background: var(--color-marca-suave); border-bottom-color: var(--color-marca); font-weight: 700; }
+main { flex: 1; width: 100%; max-width: 60rem; margin: 0 auto; padding: 1rem; }
+main.ancho { max-width: 80rem; }
+main:focus { outline: none; }
+.migas { margin: 0; font-size: .875rem; }
+.pie { margin-top: 3rem; padding: 1.5rem 1rem; border-top: 1px solid var(--color-separador); background: var(--color-fondo-alt); color: var(--color-texto-secundario); font-size: .875rem; }
+.pie ul { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; max-width: 80rem; margin: 0 auto; padding: 0; list-style: none; }
+
+/* --- Botones (§4.3) */
+button, .boton { display: inline-flex; align-items: center; justify-content: center; min-height: 2.5rem; padding: .375rem 1rem; font: inherit; line-height: 1.25; border: 1px solid var(--color-marca); border-radius: var(--radio-control); background: var(--color-fondo-alt); color: var(--color-marca); text-decoration: none; cursor: pointer; vertical-align: middle; }
+button:hover { background: var(--color-marca-suave); }
+.boton, button.boton { background: var(--color-marca); color: var(--color-sobre-marca); }
+.boton:hover, button.boton:hover { background: var(--color-marca-oscuro); border-color: var(--color-marca-oscuro); color: var(--color-sobre-marca); }
+button.peligro, .boton.peligro { background: var(--color-error); border-color: var(--color-error); color: var(--color-sobre-marca); }
+button.peligro:hover, .boton.peligro:hover { background: color-mix(in srgb, var(--color-error) 80%, #000); }
+button.terciario { min-height: auto; padding: 0; border: 0; background: none; color: var(--color-enlace); text-decoration: underline; }
+button:disabled { cursor: not-allowed; opacity: .6; }
+.acciones { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: 1rem 0; }
+
+/* --- Formularios (§4.4) */
+.ficha { max-width: 40rem; padding: 1rem; background: var(--color-fondo-alt); border: 1px solid var(--color-separador); border-radius: var(--radio-tarjeta); }
+.ficha.ancha { max-width: none; }
+.ficha label, .campo > label { display: block; font-weight: 600; }
+.campo > input[type=checkbox] { margin-top: .25rem; }
+.obligatorio { font-weight: 400; color: var(--color-texto-secundario); }
+input:not([type=checkbox], [type=radio], [type=hidden]), select, textarea { max-width: 100%; padding: .375rem .5rem; font: inherit; color: var(--color-texto); background: var(--color-fondo-alt); border: 1px solid var(--color-borde-control); border-radius: var(--radio-control); }
+.ficha input:not([type=checkbox], [type=radio]), .ficha select, .ficha textarea, .campo > input, .campo > textarea { width: 100%; }
+input[type=checkbox], input[type=radio] { width: 1.25rem; height: 1.25rem; accent-color: var(--color-marca); vertical-align: middle; }
+[aria-invalid=true] { border: 2px solid var(--color-error) !important; }
+.errorlist { margin: .25rem 0; padding: 0; list-style: none; color: var(--color-error); }
+.errorlist li::before, span.errorlist::before, p.errorlist::before, strong.errorlist::before { content: "⚠ " / ""; }
 .campo { margin-bottom: 1rem; }
-.campo > label { display: block; font-weight: 600; }
-.campo > input, .campo > textarea { box-sizing: border-box; width: 100%; padding: .4rem; font: inherit; }
-.campo p { margin: .2rem 0; overflow-wrap: anywhere; }
-.datos { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .1rem .75rem; }
+.campo p { margin: .25rem 0; overflow-wrap: anywhere; }
+.filtro { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: end; margin-bottom: 1rem; }
+.filtro label { display: flex; flex-direction: column; font-weight: 600; }
+
+/* --- Avisos (§4.6): con texto, no solo color */
+.aviso { margin: 1rem 0; padding: .75rem 1rem; border: 1px solid currentColor; border-left-width: 4px; border-radius: var(--radio-control); color: var(--color-info); background: color-mix(in srgb, var(--color-info) 7%, var(--color-fondo-alt)); }
+.aviso.error { color: var(--color-error); background: color-mix(in srgb, var(--color-error) 7%, var(--color-fondo-alt)); }
+.aviso.success { color: var(--color-exito); background: color-mix(in srgb, var(--color-exito) 7%, var(--color-fondo-alt)); }
+.aviso.warning { color: var(--color-aviso); background: color-mix(in srgb, var(--color-aviso) 7%, var(--color-fondo-alt)); }
+.aviso a { color: inherit; }
+.aviso ul { margin: .25rem 0; }
+
+/* --- Tablas (§4.5) */
+.tabla { overflow-x: auto; margin: .5rem 0 1rem; }
+table { width: 100%; border-collapse: collapse; background: var(--color-fondo-alt); }
+caption { padding: .25rem 0; text-align: left; font-weight: 600; }
+th, td { padding: .5rem .75rem; border: 1px solid var(--color-separador); text-align: left; vertical-align: top; }
+thead th { background: var(--color-marca-suave); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td input:not([type=checkbox], [type=radio]), td select { width: 100%; min-width: 6rem; }
+
+/* --- Contenido */
+pre { padding: 1rem; background: var(--color-fondo-alt); border: 1px solid var(--color-separador); border-radius: var(--radio-tarjeta); white-space: pre-wrap; overflow-wrap: anywhere; }
+details { margin: 1rem 0; }
+summary { cursor: pointer; color: var(--color-enlace); }
+.datos { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem .75rem; }
 .datos dt { font-weight: 600; }
 .datos dd { margin: 0; overflow-wrap: anywhere; }
+.revision { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+@media (min-width: 60rem) { .revision { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } .visor { position: sticky; top: 1rem; align-self: start; } }
+.visor img { width: 100%; border: 1px solid var(--color-separador); background: #fff; }
 .miniaturas { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 1rem; margin-bottom: 1rem; }
-.miniaturas label { display: flex; flex-direction: column; gap: .3rem; }
-.miniaturas img { width: 100%; height: auto; border: 1px solid #d5dae1; background: #fff; }
-.miniaturas label:has(:checked) img { outline: 3px solid #1f3a5f; }
+.miniaturas label { display: flex; flex-direction: column; gap: .25rem; font-weight: 400; }
+.miniaturas img { width: 100%; height: auto; border: 1px solid var(--color-separador); background: #fff; }
+.miniaturas label:has(:checked) img { outline: 3px solid var(--color-marca); }
+.tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem; padding: 0; list-style: none; }
+.tarjetas li { padding: 1rem; background: var(--color-fondo-alt); border: 1px solid var(--color-separador); border-radius: var(--radio-tarjeta); }
+.tarjetas a { font-weight: 700; }
+.tarjetas p { margin: .25rem 0 0; color: var(--color-texto-secundario); }
+
+/* --- Preferencias del sistema (§8.2) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+@media (forced-colors: active) {
+  button, .boton, .aviso, .ficha, .navegacion a[aria-current] { border: 1px solid CanvasText; }
+  .navegacion a[aria-current] { border-bottom-width: 4px; }
+  :focus-visible { outline: 2px solid Highlight; }
+}

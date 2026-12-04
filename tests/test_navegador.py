@@ -47,7 +47,7 @@ def pagina(live_server, crear_usuario, monkeypatch):
         pagina.goto("/")
         pagina.fill("[name=username]", "emergencia")
         pagina.fill("[name=password]", "clave-local-larga")
-        pagina.click("text=Entrar")
+        pagina.click("button:text-is('Entrar')")
         pagina.wait_for_url(live_server.url + "/")
         yield pagina
         assert errores == []
@@ -55,7 +55,8 @@ def pagina(live_server, crear_usuario, monkeypatch):
 
 
 def test_definir_un_expediente_completo(pagina):
-    pagina.click("nav >> text=Documentos")
+    pagina.click("nav >> text=Administración")
+    pagina.click("text=Tipos de documento")
     pagina.click("text=Nuevo tipo")
     pagina.fill("[name=nombre]", "DNI")
     for i, clave in enumerate(("nif", "caducidad")):
@@ -77,7 +78,8 @@ def test_definir_un_expediente_completo(pagina):
     claves = [c.clave for c in TipoDocumento.objects.get().campos.all()]
     assert claves == ["caducidad", "nombre"]
 
-    pagina.click("nav >> text=Expedientes")
+    pagina.click("nav >> text=Administración")
+    pagina.click("text=Tipos de expediente")
     pagina.click("text=Nuevo tipo")
     pagina.fill("[name=codigo]", "000001")
     pagina.fill("[name=nombre]", "Beca")
