@@ -20,10 +20,20 @@ PDF = b"%PDF-1.4 ficticio"
 
 
 def hacer_zip(ficheros=None, **opciones):
+    """Con fecha fija: el mismo contenido da siempre los mismos bytes, y la misma huella.
+
+    Con la hora actual, dos ZIP iguales creados a ambos lados de un salto de 2 segundos (la
+    resolución de las fechas en ZIP) tendrían huellas distintas y no se darían por repetidos.
+    """
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
         for nombre, datos in (ficheros or {"a.pdf": PDF}).items():
-            z.writestr(nombre, datos, **opciones)
+            info = nombre  # una prueba puede dar su propio ZipInfo
+            if isinstance(nombre, str):
+                info = zipfile.ZipInfo(nombre, date_time=(2026, 1, 1, 0, 0, 0))
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.external_attr = 0o600 << 16  # como writestr con un nombre
+            z.writestr(info, datos, **opciones)
     b.seek(0)
     return b
 
