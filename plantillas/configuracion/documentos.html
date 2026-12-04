@@ -3,6 +3,7 @@
 {% block contenido %}
 <h1>Tipos de documento</h1>
 <p><a class="boton" href="{% url 'documento_nuevo' %}">Nuevo tipo</a></p>
+{% include "configuracion/_excel.html" with tablas="documentos" %}
 <form method="get" action="{% url 'documentos_borrar' %}">
 <div class="tabla"><table>
   <thead><tr><th><input type="checkbox" data-todos hidden aria-label="Seleccionar todos"></th><th>Nombre</th><th>Campos</th><th>Expedientes que lo usan</th><th></th></tr></thead>

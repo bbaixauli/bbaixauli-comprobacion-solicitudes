@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Importar configuración desde Excel</h1>
+<div class="ficha ancha">
+  <p>Añade los tipos de documento, sus campos, los tipos de expediente y sus documentos esperados que no existan, y actualiza los que ya existen. <strong>No borra nada</strong>: para quitar algo, hazlo desde <a href="{% url 'expedientes' %}">Expedientes</a> o <a href="{% url 'documentos' %}">Documentos</a>.</p>
+  <ul>
+    <li>Usa la <a href="{% url 'excel_plantilla' %}">plantilla vacía</a> o un fichero exportado. La hoja «Instrucciones» explica cada columna.</li>
+    <li>Una celda vacía deja el valor que ya tenía, o el de por defecto si el elemento es nuevo.</li>
+    <li>Si hay algún error no se guarda nada.</li>
+  </ul>
+</div>
+<form method="post" enctype="multipart/form-data" class="ficha">{% csrf_token %}
+  {{ form.as_p }}
+  <button class="boton">Importar</button>
+</form>
+{% if num_errores %}
+<h2>No se ha importado nada: {{ num_errores }} error{{ num_errores|pluralize:"es" }}</h2>
+<p>Corrígelos en el fichero y vuelve a importarlo.</p>
+<div class="tabla"><table>
+  <thead><tr><th>Hoja</th><th>Fila</th><th>Columna</th><th>Error</th></tr></thead>
+  <tbody>
+  {% for e in errores %}<tr><td>{{ e.hoja }}</td><td>{{ e.fila|default_if_none:"" }}</td><td>{{ e.columna }}</td><td>{{ e.mensaje }}</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% if ocultos %}<p>Y {{ ocultos }} más.</p>{% endif %}
+{% endif %}
+{% endblock %}

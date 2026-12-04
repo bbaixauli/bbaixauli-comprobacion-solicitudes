@@ -41,6 +41,17 @@ El código son las seis cifras centrales del número y no se puede cambiar. Indi
 
 En ambos listados se pueden marcar varios tipos y borrarlos a la vez. Se borran los que no están en uso y se indica cuáles se han quedado: un tipo de expediente con solicitudes (puedes desactivarlo) o un tipo de documento que usa algún expediente o alguna corrección.
 
+### Configuración en Excel
+Los tipos de documento, sus campos, los tipos de expediente y sus documentos esperados se pueden descargar y cargar en un libro de Excel con una hoja para cada tabla. En los listados de Expedientes y Documentos:
+- **Exportar esta tabla** o **toda la configuración**. Sirve también para copiarla de una instalación a otra.
+- **Plantilla vacía**: el libro con sus columnas y una hoja de instrucciones, para preparar la configuración.
+- **Importar**: añade lo nuevo y actualiza lo que ya existe.
+  - **No borra nada**: lo que no está en el fichero se queda como está. Para quitar algo, hazlo desde la aplicación.
+  - Un elemento se reconoce por el nombre del documento (sin distinguir mayúsculas), el documento y la clave del campo, el código del expediente, o el expediente y el documento esperado. Para renombrar un tipo de documento, hazlo desde la aplicación.
+  - Una celda vacía deja el valor que tenía, o el de por defecto si el elemento es nuevo.
+  - **Todo o nada**: si hay algún error no se guarda nada, y se muestran todos los errores con su hoja, fila y columna.
+  - Si cambia un plazo de conservación y con el nuevo se borrarían solicitudes ya vencidas, hay que marcar la confirmación, como al editar el tipo.
+
 El **prompt del informe** admite variables:
 
 | Variable | Contenido |
