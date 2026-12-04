@@ -34,11 +34,13 @@ MATRIZ = {
     "admin/ldap/": (302, 403, 403, 200),
     "admin/expedientes/": (302, 403, 403, 200),
     "admin/expedientes/nuevo/": (302, 403, 403, 200),
+    "admin/expedientes/borrar/": (302, 403, 403, 302),  # sin selección, vuelve al listado
     "admin/expedientes/<int:pk>/": (302, 403, 403, 200),
     "admin/expedientes/<int:pk>/clonar/": (302, 403, 403, 200),
     "admin/expedientes/<int:pk>/borrar/": (302, 403, 403, 200),
     "admin/documentos/": (302, 403, 403, 200),
     "admin/documentos/nuevo/": (302, 403, 403, 200),
+    "admin/documentos/borrar/": (302, 403, 403, 302),
     "admin/documentos/<int:pk>/": (302, 403, 403, 200),
     "admin/documentos/<int:pk>/borrar/": (302, 403, 403, 200),
     "admin/estado/": (302, 403, 403, 200),

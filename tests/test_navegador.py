@@ -276,3 +276,17 @@ def test_separar_un_fichero(pagina, crear_fichero, datos):
     assert list(f.documentos.values_list("pagina_inicio", "pagina_fin").order_by("pk")) == [
         (1, 2), (3, 3)
     ]  # fmt: skip
+
+
+def test_borrar_varios_tipos_de_documento(pagina):
+    for nombre in ("A", "B", "C"):
+        TipoDocumento.objects.create(nombre=nombre)
+    pagina.goto("/admin/documentos/")
+    todos = pagina.locator("[data-todos]")
+    todos.check()
+    pagina.uncheck("[aria-label='Seleccionar C']")
+    assert todos.evaluate("e => e.indeterminate")
+    pagina.click("text=Borrar seleccionados")
+    pagina.click("button:text-is('Borrar')")
+    pagina.wait_for_selector("text=Borrados: 2")
+    assert list(TipoDocumento.objects.values_list("nombre", flat=True)) == ["C"]

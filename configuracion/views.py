@@ -6,6 +6,7 @@ from django.db.models import Count, ProtectedError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_safe
 
+from auditoria.registro import registrar
 from config.tls import CANoValida
 from cuentas.permisos import solo_admin
 
@@ -65,6 +66,46 @@ def _borrar(request, objeto, volver, en_uso):
     return render(request, "configuracion/borrar.html", {"objeto": objeto, "volver": volver})
 
 
+def _borrar_varios(request, modelo, volver, uno, accion, en_uso):
+    """Borra los seleccionados que se pueda; los que están en uso se quedan y se avisa.
+
+    Con GET se pide confirmación, como al borrar uno. Cada borrado se audita por separado.
+    """
+    datos = request.POST if request.method == "POST" else request.GET
+    ids = {int(v) for v in datos.getlist("id") if v.isascii() and v.isdigit()}
+    objetos = list(modelo.objects.filter(pk__in=ids))
+    if not objetos:
+        messages.error(request, "Selecciona al menos uno")
+        return redirect(volver)
+    if request.method != "POST":
+        return render(
+            request,
+            "configuracion/borrar_varios.html",
+            {"objetos": objetos, "volver": volver, "titulo": modelo._meta.verbose_name_plural},
+        )
+    borrados, en_uso_lista = 0, []
+    for objeto in objetos:
+        pk, nombre = objeto.pk, str(objeto)
+        try:
+            # Borrado y registro juntos: no hay borrados sin rastro.
+            with transaction.atomic():
+                objeto.delete()
+                # Mismo objeto que al borrar uno: «expediente_borrar/5».
+                registrar(accion, request.user, request, objeto=f"{uno}/{pk}", detalle=nombre[:200])
+        except ProtectedError:
+            en_uso_lista.append(nombre)
+            continue
+        objeto.pk = pk
+        _registrar(request, "Borrado", objeto)
+        borrados += 1
+    if borrados:
+        messages.success(request, f"Borrados: {borrados}")
+    if en_uso_lista:
+        lista = "; ".join(en_uso_lista)
+        messages.error(request, f"No se han borrado {len(en_uso_lista)} ({en_uso}): {lista}")
+    return redirect(volver)
+
+
 # --- Tipos de expediente
 
 
@@ -113,6 +154,19 @@ def expediente_borrar(request, pk):
     )
 
 
+@solo_admin
+@formulario
+def expedientes_borrar(request):
+    return _borrar_varios(
+        request,
+        TipoExpediente,
+        "expedientes",
+        "expediente_borrar",
+        "borrar tipo de expediente",
+        "hay solicitudes de esos tipos; puedes desactivarlos",
+    )
+
+
 # --- Tipos de documento
 
 
@@ -147,6 +201,19 @@ def documento_borrar(request, pk):
         get_object_or_404(TipoDocumento, pk=pk),
         "documentos",
         "No se puede borrar: lo usa algún tipo de expediente o alguna corrección.",
+    )
+
+
+@solo_admin
+@formulario
+def documentos_borrar(request):
+    return _borrar_varios(
+        request,
+        TipoDocumento,
+        "documentos",
+        "documento_borrar",
+        "borrar tipo de documento",
+        "los usa algún tipo de expediente o alguna corrección",
     )
 
 
