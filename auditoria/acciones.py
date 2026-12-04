@@ -35,11 +35,11 @@ ACCIONES = {
     "token_revocar": (None, "revocar token"),
     "auditoria": ("consultar auditoría", None),
 }
-# Listados y formularios vacíos, o lo que se registra en otro sitio: el acceso, con señales, y
-# las aportaciones y la API, en su código (no hay usuario).
+# Listados y formularios vacíos, o lo que se registra en otro sitio: el acceso, con señales; las
+# aportaciones y la API, en su código (no hay usuario), y el borrado de varios, uno a uno.
 SIN_REGISTRO = {
     "inicio", "subir", "aportar", "entrar", "salir", "salud", "expedientes", "documentos", "estado",
-    "api_envios", "api_envio",
+    "api_envios", "api_envio", "expedientes_borrar", "documentos_borrar",
 }  # fmt: skip
 # Consultas repetidas en poco tiempo (recargas, páginas de un visor) se registran una vez.
 REPETICION_MINUTOS = 10

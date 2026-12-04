@@ -39,6 +39,8 @@ Catálogo común a todos los expedientes: cambiar los campos de «DNI» afecta a
 ### Tipos de expediente
 El código son las seis cifras centrales del número y no se puede cambiar. Indica los documentos esperados y si son obligatorios. Clonar crea una copia inactiva.
 
+En ambos listados se pueden marcar varios tipos y borrarlos a la vez. Se borran los que no están en uso y se indica cuáles se han quedado: un tipo de expediente con solicitudes (puedes desactivarlo) o un tipo de documento que usa algún expediente o alguna corrección.
+
 El **prompt del informe** admite variables:
 
 | Variable | Contenido |
