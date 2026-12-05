@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block titulo %}Texto de {{ fichero.ruta_original }}{% endblock %}
 {% block contenido %}
 <p><a href="{% url 'detalle' fichero.envio.solicitud.numero %}">← {{ fichero.envio.solicitud.numero }}</a></p>
 <h1>{{ fichero.ruta_original }}</h1>

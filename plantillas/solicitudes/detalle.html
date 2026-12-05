@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% block titulo %}Solicitud {{ solicitud.numero }}{% endblock %}
 {% load static %}
-{% block cabecera %}{% if solicitud.estado == "procesando" %}<script src="{% static 'refrescar.js' %}" data-segundos="10" defer></script>{% endif %}{% endblock %}
 {% block contenido %}
 <p><a href="{% url 'inicio' %}">← Solicitudes</a></p>
 <h1>{{ solicitud.numero }}</h1>
 <p>{{ solicitud.tipo.nombre }} · <strong>{{ solicitud.get_estado_display }}</strong>{% if solicitud.retenida %} · retenida: no se borra{% elif vence %} · se conserva hasta el {{ vence|date:"d/m/Y" }}{% endif %}</p>
+{% if solicitud.estado == "procesando" %}{% include "_refresco.html" with texto="Se está procesando." segundos=10 %}{% endif %}
 {% if user.es_admin %}<form method="post" action="{% url 'retener' solicitud.numero %}">{% csrf_token %}<input type="hidden" name="retenida" value="{{ solicitud.retenida|yesno:"0,1" }}"><button>{{ solicitud.retenida|yesno:"Dejar de retener,Retener (no borrar)" }}</button></form>{% endif %}
 {% if envio %}
 {% if not es_actual %}<p class="aviso">Estás viendo la solicitud como quedó tras la aportación {{ envio.version }}. <a href="{% url 'detalle' solicitud.numero %}">Ver la actual</a></p>{% endif %}
@@ -21,8 +22,9 @@
 {% endif %}
 
 <h2>Documentos esperados</h2>
-<div class="tabla"><table>
-  <thead><tr><th>Documento</th><th>Obligatorio</th><th>Encontrado</th><th>Datos</th></tr></thead>
+<div class="tabla" tabindex="0" role="region" aria-label="Documentos esperados"><table>
+  <caption class="oculto">Documentos esperados</caption>
+  <thead><tr><th scope="col">Documento</th><th scope="col">Obligatorio</th><th scope="col">Encontrado</th><th scope="col">Datos</th></tr></thead>
   <tbody>
   {% for e in revision.esperados %}<tr>
     <td>{{ e.esperado.tipo_documento }}</td>
@@ -52,8 +54,9 @@
 {% elif not informes %}<p>Se podrá generar cuando la solicitud sea revisable.</p>{% endif %}
 
 <h2>Aportaciones</h2>
-<div class="tabla"><table>
-  <thead><tr><th>N.º</th><th>Recibida</th><th>Contenido</th><th>Por</th><th>Estado</th></tr></thead>
+<div class="tabla" tabindex="0" role="region" aria-label="Aportaciones"><table>
+  <caption class="oculto">Aportaciones</caption>
+  <thead><tr><th scope="col">N.º</th><th scope="col">Recibida</th><th scope="col">Contenido</th><th scope="col">Por</th><th scope="col">Estado</th></tr></thead>
   <tbody>{% for e in envios %}<tr>
     <td><a href="?version={{ e.version }}">{{ e.version }}</a></td><td>{{ e.recibido|date:"d/m/Y H:i" }}</td><td>{{ e.nombre_original }}</td><td>{{ e.origen }}</td>
     <td>{% if e.error %}<span class="errorlist">{{ e.error }}</span>{% elif e in revision.envios %}{% if e.sustituye %}Vigente, sustituye a las anteriores{% else %}Vigente{% endif %}{% elif e.version > envio.version %}Posterior{% else %}Sustituida{% endif %}</td>
@@ -66,8 +69,9 @@
 </form></details>{% endif %}
 
 <h2>Ficheros</h2>
-<div class="tabla"><table>
-  <thead><tr><th>Fichero</th><th>Aportación</th><th>Estado</th><th>Páginas</th><th></th></tr></thead>
+<div class="tabla" tabindex="0" role="region" aria-label="Ficheros"><table>
+  <caption class="oculto">Ficheros</caption>
+  <thead><tr><th scope="col">Fichero</th><th scope="col">Aportación</th><th scope="col">Estado</th><th scope="col">Páginas</th><th scope="col"></th></tr></thead>
   <tbody>
   {% for f in ficheros %}<tr>
     <td>{{ f.ruta_original }}</td>

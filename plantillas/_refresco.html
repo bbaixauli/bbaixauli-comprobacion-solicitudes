@@ -1,0 +1,2 @@
+{% load static %}<p class="secundario">{{ texto }} Se actualiza cada {{ segundos }} segundos. <button type="button" class="terciario" data-pausar>Pausar la actualización</button></p>
+<script src="{% static 'refrescar.js' %}" data-segundos="{{ segundos }}" defer></script>

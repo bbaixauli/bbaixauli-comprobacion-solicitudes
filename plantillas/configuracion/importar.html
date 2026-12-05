@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block titulo %}Importar configuración desde Excel{% endblock %}
 {% block contenido %}
 <h1>Importar configuración desde Excel</h1>
 <div class="ficha ancha">
@@ -16,8 +17,9 @@
 {% if num_errores %}
 <h2>No se ha importado nada: {{ num_errores }} error{{ num_errores|pluralize:"es" }}</h2>
 <p>Corrígelos en el fichero y vuelve a importarlo.</p>
-<div class="tabla"><table>
-  <thead><tr><th>Hoja</th><th>Fila</th><th>Columna</th><th>Error</th></tr></thead>
+<div class="tabla" tabindex="0" role="region" aria-label="Errores encontrados"><table>
+  <caption class="oculto">Errores encontrados</caption>
+  <thead><tr><th scope="col">Hoja</th><th scope="col">Fila</th><th scope="col">Columna</th><th scope="col">Error</th></tr></thead>
   <tbody>
   {% for e in errores %}<tr><td>{{ e.hoja }}</td><td>{{ e.fila|default_if_none:"" }}</td><td>{{ e.columna }}</td><td>{{ e.mensaje }}</td></tr>{% endfor %}
   </tbody>

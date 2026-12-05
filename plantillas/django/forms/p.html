@@ -1,0 +1,23 @@
+{% if form.errors %}<div class="aviso error" role="alert"><strong>Error:</strong> revisa {% if form.errors|length == 1 %}este dato{% else %}estos datos{% endif %}.
+  {{ errors }}
+  <ul>{% for field, field_errors in fields %}{% if field_errors %}<li><a href="#{{ field.id_for_label }}">{{ field.label }}</a>: {{ field_errors.0 }}</li>{% endif %}{% endfor %}{% for field in hidden_fields %}{% for e in field.errors %}<li>{{ e }}</li>{% endfor %}{% endfor %}</ul>
+</div>{% endif %}
+{% if errors and not fields %}
+  <p>{% for field in hidden_fields %}{{ field }}{% endfor %}</p>
+{% endif %}
+{% for field, errors in fields %}
+  <div class="campo{% with classes=field.css_classes %}{% if classes %} {{ classes }}{% endif %}{% endwith %}">
+    {% if field.label %}{{ field.label_tag }}{% endif %}
+    {% if field.help_text %}
+      <div class="helptext"{% if field.auto_id %} id="{{ field.auto_id }}_helptext"{% endif %}>{{ field.help_text|safe }}</div>
+    {% endif %}
+    {{ errors }}
+    {{ field }}
+    {% if forloop.last %}
+      {% for field in hidden_fields %}{{ field }}{% endfor %}
+    {% endif %}
+  </div>
+{% endfor %}
+{% if not fields and not errors %}
+  {% for field in hidden_fields %}{{ field }}{% endfor %}
+{% endif %}

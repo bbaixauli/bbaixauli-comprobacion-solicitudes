@@ -3,36 +3,38 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block titulo %}Comprobación de solicitudes{% endblock %}</title>
+  <title>{% block titulo %}Inicio{% endblock %} – {{ aplicacion.nombre }}</title>
   <link rel="stylesheet" href="{% static 'estilo.css' %}">
   {% block cabecera %}{% endblock %}
 </head>
 <body>
-{% if user.is_authenticated %}
-<header>
-  <nav>
-    <a href="{% url 'inicio' %}">Solicitudes</a>
-    {% if user.es_admin %}
-    <a href="{% url 'expedientes' %}">Expedientes</a>
-    <a href="{% url 'documentos' %}">Documentos</a>
-    <a href="{% url 'config_llm' %}">LLM</a>
-    <a href="{% url 'limites' %}">Límites</a>
-    <a href="{% url 'config_ldap' %}">Active Directory</a>
-    <a href="{% url 'tokens' %}">API</a>
-    <a href="{% url 'conservacion' %}">Conservación</a>
-    <a href="{% url 'estado' %}">Estado</a>
-    <a href="{% url 'auditoria' %}">Auditoría</a>
-    {% endif %}
-  </nav>
-  <form method="post" action="{% url 'salir' %}">{% csrf_token %}
+<a class="saltar" href="#contenido">Saltar al contenido principal</a>
+<header class="cabecera">
+  <a class="marca" href="{% url 'inicio' %}"><img src="{% static 'logo.svg' %}" alt="" width="40" height="40"> {{ aplicacion.nombre }}</a>
+  {% if user.is_authenticated %}
+  <form class="usuario" method="post" action="{% url 'salir' %}">{% csrf_token %}
     <span>{{ user.get_full_name|default:user.username }} ({{ user.get_rol_display }})</span>
-    <button>Salir</button>
+    <button>Cerrar sesión</button>
   </form>
+  {% endif %}
 </header>
+{% if user.is_authenticated %}
+<nav class="navegacion" aria-label="Principal">
+  <ul>
+    <li><a href="{% url 'inicio' %}"{% if seccion == "solicitudes" %} aria-current="{% if pagina_actual == 'inicio' %}page{% else %}true{% endif %}"{% endif %}>Solicitudes</a></li>
+    {% if user.es_admin %}<li><a href="{% url 'administracion' %}"{% if seccion == "administracion" %} aria-current="{% if pagina_actual == 'administracion' %}page{% else %}true{% endif %}"{% endif %}>Administración</a></li>{% endif %}
+  </ul>
+</nav>
 {% endif %}
-<main class="{% block ancho %}{% endblock %}">
-  {% for m in messages %}<p class="aviso {{ m.tags }}" role="status">{{ m }}</p>{% endfor %}
+<main id="contenido" tabindex="-1" class="{% block ancho %}{% endblock %}">
+  {% if seccion == "administracion" and pagina_actual != "administracion" and user.es_admin %}<nav aria-label="Migas de pan"><p class="migas"><a href="{% url 'administracion' %}">Administración</a></p></nav>{% endif %}
+  {% for m in messages %}<p class="aviso {{ m.tags }}" role="{% if m.level >= 40 %}alert{% else %}status{% endif %}"><strong>{% if m.level >= 40 %}Error:{% elif m.level >= 30 %}Atención:{% elif m.level == 25 %}Hecho:{% else %}Información:{% endif %}</strong> {{ m }}</p>{% endfor %}
   {% block contenido %}{% endblock %}
 </main>
+<footer class="pie">
+  <ul>
+    <li>{{ aplicacion.nombre }}, versión {{ aplicacion.version }}</li>
+  </ul>
+</footer>
 </body>
 </html>

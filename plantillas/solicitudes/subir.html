@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block titulo %}Subir solicitudes{% endblock %}
 {% block contenido %}
 <h1>Subir solicitudes</h1>
 <form method="post" enctype="multipart/form-data" class="ficha">{% csrf_token %}

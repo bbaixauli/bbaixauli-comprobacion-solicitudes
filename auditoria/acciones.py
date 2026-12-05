@@ -40,7 +40,8 @@ ACCIONES = {
 # aportaciones y la API, en su código (no hay usuario); el borrado de varios, uno a uno, y la
 # importación, con su resumen. La plantilla vacía no tiene datos.
 SIN_REGISTRO = {
-    "inicio", "subir", "aportar", "entrar", "salir", "salud", "expedientes", "documentos", "estado",
+    "inicio", "administracion", "subir", "aportar", "entrar", "salir", "salud", "expedientes",
+    "documentos", "estado",
     "api_envios", "api_envio", "expedientes_borrar", "documentos_borrar",
     "excel_importar", "excel_plantilla",
 }  # fmt: skip

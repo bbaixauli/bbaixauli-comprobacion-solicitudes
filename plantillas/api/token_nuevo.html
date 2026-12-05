@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block titulo %}{% if clave %}Token creado{% else %}Nuevo token{% endif %}{% endblock %}
 {% load static %}
 {% block contenido %}
 <p><a href="{% url 'tokens' %}">← Tokens</a></p>

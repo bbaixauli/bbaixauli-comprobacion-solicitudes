@@ -1,0 +1,1 @@
+{% if use_tag %}<{{ tag }}{% include 'django/forms/attrs.html' %}>{{ field.label }}{% if field.field.required and not field.field.disabled %} <span class="obligatorio">(obligatorio)</span>{% endif %}</{{ tag }}>{% else %}{{ label }}{% endif %}

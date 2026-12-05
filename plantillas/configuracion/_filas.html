@@ -1,9 +1,10 @@
 {% load static %}
 {{ filas.management_form }}
 {{ filas.non_form_errors }}
-<div class="tabla"><table data-filas="{{ filas.prefix }}">
+<div class="tabla" tabindex="0" role="region" aria-label="{{ titulo }}"><table data-filas="{{ filas.prefix }}">
+  <caption class="oculto">{{ titulo }}</caption>
   <thead><tr>
-    {% for c in filas.empty_form.visible_fields %}<th>{% if c.name == "DELETE" %}Quitar{% else %}{{ c.label }}{% endif %}</th>{% endfor %}
+    {% for c in filas.empty_form.visible_fields %}<th scope="col">{% if c.name == "DELETE" %}Quitar{% else %}{{ c.label }}{% endif %}</th>{% endfor %}
   </tr></thead>
   <tbody>
     {% for f in filas %}{% include "configuracion/_fila.html" %}{% endfor %}

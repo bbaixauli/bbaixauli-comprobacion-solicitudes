@@ -31,6 +31,7 @@ MATRIZ = {
     "documentos/<int:pk>/analizar/": (302, 403, 405, 405),
     "entrar/": (200, 302, 302, 302),
     "salir/": (405, 405, 405, 405),
+    "admin/": (302, 403, 403, 200),
     "admin/ldap/": (302, 403, 403, 200),
     "admin/expedientes/": (302, 403, 403, 200),
     "admin/expedientes/nuevo/": (302, 403, 403, 200),
