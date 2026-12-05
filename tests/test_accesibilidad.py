@@ -2,6 +2,7 @@
 
 import pytest
 from axe_playwright_python.sync_playwright import Axe
+from playwright.sync_api import expect
 
 from .test_estructura import paginas  # noqa: F401 (fixture)
 from .test_navegador import pagina  # noqa: F401 (fixture)
@@ -119,9 +120,5 @@ def test_vista_previa_de_la_apariencia(pagina):  # noqa: F811
     assert pagina.input_value("[name=color_marca] + .selector-color") == "#980046"
     pagina.click("button:text-is('Guardar apariencia')")
     pagina.wait_for_selector("text=Apariencia guardada")
-    assert (
-        pagina.evaluate(
-            "getComputedStyle(document.querySelector('header.cabecera')).backgroundColor"
-        )
-        == "rgb(152, 0, 70)"
-    )
+    # La hoja del tema puede llegar después del texto: expect reintenta.
+    expect(pagina.locator("header.cabecera")).to_have_css("background-color", "rgb(152, 0, 70)")
